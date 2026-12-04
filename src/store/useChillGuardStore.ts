@@ -2,6 +2,7 @@
 
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { ASSUMPTIONS } from '@/config/assumptions';
 import { COMMODITIES } from '@/config/commodities';
 import {
   DEMO_INITIAL_SIM_TIME_ISO,
@@ -11,6 +12,7 @@ import { addMinutesISO } from '@/lib/time';
 import {
   MarketPriceRecord,
   RouteData,
+  ScenarioParams,
   ScreenId,
   Shipment,
   SimEvent,
@@ -44,6 +46,7 @@ interface ChillGuardState {
   sourceStatuses: Record<'weather' | 'prices' | 'routing' | 'gps', SourceStatusChip>;
   weatherByShipment: Record<string, CorridorWeatherData>;
   pricesByShipment: Record<string, ShipmentPriceBundle>;
+  scenarioParams: ScenarioParams;
   liveLoading: boolean;
 
   setActiveScreen: (screen: ScreenId) => void;
@@ -55,6 +58,8 @@ interface ChillGuardState {
   setSimTime: (iso: string) => void;
   setFaultLevel: (level: FaultLevel) => void;
   setDemoGuideOpen: (open: boolean) => void;
+  setScenarioParams: (partial: Partial<ScenarioParams>) => void;
+  resetScenarioParams: () => void;
   addSimEvent: (
     shipmentId: string,
     type: SimEventType,
@@ -121,6 +126,7 @@ export const useChillGuardStore = create<ChillGuardState>()(
       sourceStatuses: INITIAL_SOURCE_STATUSES,
       weatherByShipment: {},
       pricesByShipment: {},
+      scenarioParams: { ...ASSUMPTIONS.defaultScenarioParams },
       liveLoading: false,
 
       setActiveScreen: (screen) => set({ activeScreen: screen }),
@@ -146,6 +152,12 @@ export const useChillGuardStore = create<ChillGuardState>()(
       setSimTime: (iso) => set({ simTime: iso }),
       setFaultLevel: (level) => set({ faultLevel: level }),
       setDemoGuideOpen: (open) => set({ demoGuideOpen: open }),
+      setScenarioParams: (partial) =>
+        set((s) => ({
+          scenarioParams: { ...s.scenarioParams, ...partial },
+        })),
+      resetScenarioParams: () =>
+        set({ scenarioParams: { ...ASSUMPTIONS.defaultScenarioParams } }),
 
       addSimEvent: (shipmentId, type, durationMinutes, severity, label) =>
         set((s) => {
@@ -306,6 +318,7 @@ export const useChillGuardStore = create<ChillGuardState>()(
           faultLevel: 'Off',
           weatherByShipment: {},
           pricesByShipment: {},
+          scenarioParams: { ...ASSUMPTIONS.defaultScenarioParams },
         });
         void get().refreshAllLiveData();
       },

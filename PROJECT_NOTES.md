@@ -9,7 +9,17 @@
   - All API secrets stay strictly in `.env.local` (created empty) and `.gitignore` preserves `.env.example` while ignoring `.env.local`.
 - **Pages Working:** Command Centre (seeded shipments table + KPIs), Shipment Twin (Phase 1 config preview), Future Engine (Phase 3 preview), Decision Centre (Phase 4 weights preview), Social Impact (Phase 5 Measured vs Simulated preview), Data & Audit (source status, ASSUMED commodity/economic tables, future `Observation` sensor card), plus 6-step Demo Guide drawer and working TopBar sim clock.
 - **Verified Checks:** `npm run lint` (0 errors), `npm run build` (clean), browser test across all 6 screens + sim clock + Demo Guide at `http://localhost:3000` (0 console errors, 0 hydration warnings).
-- **Next Step:** Phase 3 — Food Future Engine (Scenarios A–E, Early Intervention Window, Time Machine counterfactual simulation).
+- **Next Step:** Phase 4 — Decision Centre (deterministic agents, 2-round negotiation, weighted optimiser with live sliders, approval dialog, and persistent audit log).
+
+## Phase 3 — Food Future Engine and Time Machine (Completed & Verified)
+- **Decisions Made:**
+  - Pre-parsed event windows and ambient series outside the Monte Carlo hot loop in `src/lib/shelfLife.ts`, improving intervention-window sweep speed nearly 20× (`7.1s → 0.38s`) so live parameter sliders remain responsive.
+  - Added `src/lib/markets.ts` so fallback & live alternative markets resolve consistently across screens.
+- **Files Added / Updated:**
+  - Pure `src/lib/`: `futureEngine.ts` (Scenarios A–E, hard constraints, Early Intervention Window, Time Machine counterfactual branching), `markets.ts`
+  - UI: `ComparisonChart.tsx`/`ComparisonChartInner.tsx`, `FutureEngineScreen.tsx`, `useChillGuardStore.ts` (scenario parameters)
+  - Tests: `src/lib/__tests__/futureEngine.test.ts` (3 new tests; total 9 passing Vitest tests)
+- **Verified Checks:** `npm test` (`9/9` passed), `npm run lint` (`0` errors), `npm run build` (`clean`), and browser check confirmed side-by-side Scenarios A–E, Scenario E safety-inspection gate, Scenario C `<8°C` chill-injury block, Early Intervention Window, deterministic Time Machine counterfactuals, and `0` console/hydration errors.
 
 ## Phase 2 — Live Data, Simulator, Twin (Completed & Verified)
 - **Decisions Made:**

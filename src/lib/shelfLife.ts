@@ -182,16 +182,33 @@ export function runMonteCarloForecast(
 
   const simStartMs = new Date(input.simTimeIso).getTime();
 
-  // Identify ongoing or upcoming refrigeration failures and delays
-  const coolingFailures = input.activeAndFutureEvents.filter(
-    (e) => e.type === 'refrigeration_failure'
-  );
-  const heatWaves = input.activeAndFutureEvents.filter(
-    (e) => e.type === 'heat_wave'
-  );
-  const delays = input.activeAndFutureEvents.filter(
-    (e) => e.type === 'transport_delay'
-  );
+  // Pre-parse event windows into numeric ms outside the hot Monte Carlo loop
+  const coolingFailures = input.activeAndFutureEvents
+    .filter((e) => e.type === 'refrigeration_failure')
+    .map((e) => ({
+      startMs: new Date(e.startSimTime).getTime(),
+      durationMs: e.durationMinutes * 60_000,
+    }));
+  const heatWaves = input.activeAndFutureEvents
+    .filter((e) => e.type === 'heat_wave')
+    .map((e) => ({
+      startMs: new Date(e.startSimTime).getTime(),
+      endMs: new Date(e.startSimTime).getTime() + e.durationMinutes * 60_000,
+      severity: e.severity,
+    }));
+  const delays = input.activeAndFutureEvents
+    .filter((e) => e.type === 'transport_delay')
+    .map((e) => ({
+      startMs: new Date(e.startSimTime).getTime(),
+      endMs: new Date(e.startSimTime).getTime() + e.durationMinutes * 60_000,
+    }));
+
+  // Pre-sample base ambient curve along expected horizon
+  const maxStepsUpper = Math.ceil((baseTotalHours * 2.5) / stepHours) + 4;
+  const ambientCache: number[] = new Array(maxStepsUpper);
+  for (let s = 0; s < maxStepsUpper; s += 1) {
+    ambientCache[s] = input.ambientTempAtOffsetHours(s * stepHours);
+  }
 
   for (let r = 0; r < runs; r += 1) {
     const sensorBiasC = sampleNormal(rng, 0, sensorBiasSigmaC);
@@ -218,10 +235,8 @@ export function runMonteCarloForecast(
 
     for (let step = 0; step <= totalSteps; step += 1) {
       const offsetHours = step * stepHours;
-      const offsetMs = offsetHours * 3600_000;
-      const tMs = simStartMs + offsetMs;
+      const tMs = simStartMs + offsetHours * 3600_000;
 
-      // Record QI at 30-min buckets (every 6 steps)
       if (step % 6 === 0) {
         sampledBuckets.push(computeQualityIndex(input.initialQuality, c));
       }
@@ -233,29 +248,37 @@ export function runMonteCarloForecast(
         offsetHours >= detourH &&
         offsetHours < detourH + holdH;
 
-      // Check active failure (scaled +/- 25% duration)
-      const isCoolingFailed = coolingFailures.some((ev) => {
-        const startMs = new Date(ev.startSimTime).getTime();
-        const scaledDurationMs = ev.durationMinutes * failureDurationFactor * 60_000;
-        return tMs >= startMs && tMs < startMs + scaledDurationMs;
-      });
+      let isCoolingFailed = false;
+      for (let k = 0; k < coolingFailures.length; k += 1) {
+        const ev = coolingFailures[k];
+        if (tMs >= ev.startMs && tMs < ev.startMs + ev.durationMs * failureDurationFactor) {
+          isCoolingFailed = true;
+          break;
+        }
+      }
 
-      const heatWaveDelta = heatWaves.reduce((acc, ev) => {
-        const startMs = new Date(ev.startSimTime).getTime();
-        const endMs = startMs + ev.durationMinutes * 60_000;
-        return tMs >= startMs && tMs < endMs ? acc + ev.severity : acc;
-      }, 0);
+      let heatWaveDelta = 0;
+      for (let k = 0; k < heatWaves.length; k += 1) {
+        const ev = heatWaves[k];
+        if (tMs >= ev.startMs && tMs < ev.endMs) {
+          heatWaveDelta += ev.severity;
+        }
+      }
 
-      const isDelayed = delays.some((ev) => {
-        const startMs = new Date(ev.startSimTime).getTime();
-        const endMs = startMs + ev.durationMinutes * 60_000;
-        return tMs >= startMs && tMs < endMs;
-      });
+      let isDelayed = false;
+      for (let k = 0; k < delays.length; k += 1) {
+        const ev = delays[k];
+        if (tMs >= ev.startMs && tMs < ev.endMs) {
+          isDelayed = true;
+          break;
+        }
+      }
 
-      const ambientC =
-        input.ambientTempAtOffsetHours(offsetHours) +
-        heatWaveDelta +
-        ambientErrC;
+      const baseAmb =
+        step < ambientCache.length
+          ? ambientCache[step]
+          : input.ambientTempAtOffsetHours(offsetHours);
+      const ambientC = baseAmb + heatWaveDelta + ambientErrC;
 
       let targetC = input.commodity.setpointC;
       let tauMin: number = ASSUMPTIONS.truckTauMinutes;
@@ -267,12 +290,10 @@ export function runMonteCarloForecast(
         targetC = ambientC;
       }
 
-      // Exponential temperature step
       const alpha = 1 - Math.exp(-stepMin / tauMin);
       tempC = tempC + (targetC - tempC) * alpha + sampleNormal(rng, 0, 0.12);
 
-      // Even if truck pauses during delay, cargo continues aging
-      const effectiveDtHours = isDelayed ? stepHours * 1.0 : stepHours;
+      const effectiveDtHours = isDelayed ? stepHours : stepHours;
       c = Math.min(1, c + stepConsumedLife(tempC, effectiveDtHours, input.commodity));
     }
 

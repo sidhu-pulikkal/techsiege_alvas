@@ -1,8 +1,14 @@
 'use client';
 
 import 'leaflet/dist/leaflet.css';
-import { useEffect, useRef } from 'react';
 import L from 'leaflet';
+import {
+  Circle,
+  MapContainer,
+  Marker,
+  Popup,
+  TileLayer,
+} from 'react-leaflet';
 import { RescueAllocation, Shipment, TwinSnapshot } from '@/lib/types';
 
 function createVehiclePin() {
@@ -36,93 +42,66 @@ export default function RescueMapInner({
   allocations: RescueAllocation[];
   maxDistanceKm: number;
 }) {
-  const hostRef = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<L.Map | null>(null);
-  const layerRef = useRef<L.LayerGroup | null>(null);
-
-  const centerLat = snapshot.position.lat;
-  const centerLon = snapshot.position.lon;
-  const initialCenterRef = useRef<[number, number]>([centerLat, centerLon]);
-
-  useEffect(() => {
-    initialCenterRef.current = [centerLat, centerLon];
-  }, [centerLat, centerLon]);
-
-  useEffect(() => {
-    const host = hostRef.current;
-    if (!host) return;
-
-    const mapNode = document.createElement('div');
-    mapNode.className = 'cg-dark-map h-[320px] w-full rounded-xl';
-    host.innerHTML = '';
-    host.appendChild(mapNode);
-
-    const map = L.map(mapNode, {
-      center: initialCenterRef.current,
-      zoom: 10,
-      scrollWheelZoom: true,
-    });
-
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution:
-        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-    }).addTo(map);
-
-    const group = L.layerGroup().addTo(map);
-    mapRef.current = map;
-    layerRef.current = group;
-
-    return () => {
-      group.clearLayers();
-      map.remove();
-      mapNode.remove();
-      mapRef.current = null;
-      layerRef.current = null;
-    };
-  }, [shipment.id]);
-
-  useEffect(() => {
-    const group = layerRef.current;
-    if (!group) return;
-    group.clearLayers();
-
-    L.circle([snapshot.position.lat, snapshot.position.lon], {
-      radius: maxDistanceKm * 1000,
-      color: '#28D7C0',
-      weight: 1.5,
-      dashArray: '5 5',
-      fillColor: '#28D7C0',
-      fillOpacity: 0.08,
-    }).addTo(group);
-
-    L.marker([snapshot.position.lat, snapshot.position.lon], {
-      icon: createVehiclePin(),
-    })
-      .bindPopup(
-        `<div class="text-xs text-[#080D18]"><strong>${shipment.id} Vehicle (SIMULATED)</strong><div>Rescue origin centroid</div></div>`
-      )
-      .addTo(group);
-
-    for (const { partner, allocatedKg } of allocations) {
-      L.marker([partner.lat, partner.lon], {
-        icon: createPartnerPin(allocatedKg),
-      })
-        .bindPopup(
-          `<div class="space-y-0.5 text-xs text-[#080D18]">
-            <div class="font-bold">${partner.name}</div>
-            <div>${partner.type} • ${partner.distanceKm} km away</div>
-            <div>Allocated: <strong>${allocatedKg} kg</strong> / Cap ${partner.capacityKg} kg</div>
-            <div class="text-[10px] font-semibold text-amber-700">${partner.verificationBadge}</div>
-          </div>`
-        )
-        .addTo(group);
-    }
-  }, [shipment.id, snapshot.position.lat, snapshot.position.lon, allocations, maxDistanceKm]);
-
   return (
-    <div
-      ref={hostRef}
-      className="h-[320px] w-full overflow-hidden rounded-xl bg-[var(--cg-surface-2)]"
-    />
+    <MapContainer
+      key={`${shipment.id}-${snapshot.position.lat.toFixed(2)}`}
+      center={[snapshot.position.lat, snapshot.position.lon]}
+      zoom={10}
+      className="cg-dark-map h-[320px] w-full rounded-xl bg-[#080D18]"
+      scrollWheelZoom={true}
+    >
+      <TileLayer
+        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+      />
+
+      <Circle
+        center={[snapshot.position.lat, snapshot.position.lon]}
+        radius={maxDistanceKm * 1000}
+        pathOptions={{
+          color: '#28D7C0',
+          weight: 1.5,
+          dashArray: '5 5',
+          fillColor: '#28D7C0',
+          fillOpacity: 0.06,
+        }}
+      />
+
+      <Marker
+        position={[snapshot.position.lat, snapshot.position.lon]}
+        icon={createVehiclePin()}
+      >
+        <Popup>
+          <div className="text-xs text-[#080D18]">
+            <strong>{shipment.id} Vehicle (SIMULATED)</strong>
+            <div>Rescue origin centroid</div>
+          </div>
+        </Popup>
+      </Marker>
+
+      {allocations.map(({ partner, allocatedKg }) => (
+        <Marker
+          key={partner.id}
+          position={[partner.lat, partner.lon]}
+          icon={createPartnerPin(allocatedKg)}
+        >
+          <Popup>
+            <div className="space-y-0.5 text-xs text-[#080D18]">
+              <div className="font-bold">{partner.name}</div>
+              <div>
+                {partner.type} • {partner.distanceKm} km away
+              </div>
+              <div>
+                Allocated: <strong>{allocatedKg} kg</strong> / Cap{' '}
+                {partner.capacityKg} kg
+              </div>
+              <div className="text-[10px] font-semibold text-amber-700">
+                {partner.verificationBadge}
+              </div>
+            </div>
+          </Popup>
+        </Marker>
+      ))}
+    </MapContainer>
   );
 }

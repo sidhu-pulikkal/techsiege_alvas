@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
-import { Inter, Plus_Jakarta_Sans } from 'next/font/google';
-import { ThemeProvider } from '@/components/theme/ThemeProvider';
+import { Inter } from 'next/font/google';
 import './globals.css';
 
 const inter = Inter({
@@ -8,15 +7,6 @@ const inter = Inter({
   variable: '--font-inter',
   display: 'swap',
 });
-
-const plusJakartaSans = Plus_Jakarta_Sans({
-  subsets: ['latin'],
-  variable: '--font-display',
-  weight: ['500', '600', '700', '800'],
-  display: 'swap',
-});
-
-const themeInitScript = `(function(){try{var t=localStorage.getItem('chillguard-theme');var r=(t==='dark')?'dark':'light';document.documentElement.setAttribute('data-theme',r);}catch(e){document.documentElement.setAttribute('data-theme','light');}})();`;
 
 export const metadata: Metadata = {
   title: 'ChillGuard — Cold-Chain & Food-Loss Decision Platform',
@@ -30,20 +20,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="en"
-      data-theme="light"
-      suppressHydrationWarning
-      className={`${inter.variable} ${plusJakartaSans.variable} h-full`}
-    >
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
-      </head>
-      <body className="min-h-full bg-[var(--cg-bg)] text-[var(--cg-text)] font-sans antialiased selection:bg-[#28D7C0]/30">
-        <a href="#main-content" className="skip-link">
-          Skip to main content
-        </a>
-        <ThemeProvider>{children}</ThemeProvider>
+    <html lang="en" className={`${inter.variable} h-full dark`}>
+      <body className="min-h-full bg-[#080D18] text-[#E6EEF8] font-sans antialiased selection:bg-[#28D7C0]/30 selection:text-[#E6EEF8]">
+        {children}
       </body>
     </html>
   );

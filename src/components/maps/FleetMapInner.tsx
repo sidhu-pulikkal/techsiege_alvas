@@ -1,8 +1,8 @@
 'use client';
 
 import 'leaflet/dist/leaflet.css';
-import { useEffect, useRef } from 'react';
 import L from 'leaflet';
+import { MapContainer, Marker, Polyline, Popup, TileLayer } from 'react-leaflet';
 import { COMMODITIES } from '@/config/commodities';
 import { RiskLevel, Shipment, TwinSnapshot } from '@/lib/types';
 
@@ -20,7 +20,7 @@ const RISK_COLORS: Record<RiskLevel, string> = {
 
 function createTruckIcon(risk: RiskLevel, headingDeg: number, selected: boolean) {
   const color = RISK_COLORS[risk];
-  const ring = selected ? 'rgba(255,255,255,0.95)' : 'rgba(8,13,24,0.9)';
+  const ring = selected ? 'rgba(255,255,255,0.9)' : 'rgba(8,13,24,0.9)';
   const size = selected ? 34 : 28;
   return L.divIcon({
     className: 'chillguard-truck-icon',
@@ -52,105 +52,86 @@ export default function FleetMapInner({
   selectedShipmentId: string;
   onSelectShipment: (id: string) => void;
 }) {
-  const hostRef = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<L.Map | null>(null);
-  const layerRef = useRef<L.LayerGroup | null>(null);
-  const onSelectRef = useRef(onSelectShipment);
-
-  useEffect(() => {
-    onSelectRef.current = onSelectShipment;
-  }, [onSelectShipment]);
-
-  useEffect(() => {
-    const host = hostRef.current;
-    if (!host) return;
-
-    const mapNode = document.createElement('div');
-    mapNode.className = 'cg-dark-map h-[340px] w-full rounded-xl';
-    host.innerHTML = '';
-    host.appendChild(mapNode);
-
-    const map = L.map(mapNode, {
-      center: [16.8, 76.5],
-      zoom: 5,
-      scrollWheelZoom: true,
-    });
-
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution:
-        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-    }).addTo(map);
-
-    const group = L.layerGroup().addTo(map);
-    mapRef.current = map;
-    layerRef.current = group;
-
-    return () => {
-      group.clearLayers();
-      map.remove();
-      mapNode.remove();
-      mapRef.current = null;
-      layerRef.current = null;
-    };
-  }, []);
-
-  useEffect(() => {
-    const group = layerRef.current;
-    if (!group) return;
-    group.clearLayers();
-
-    for (const { shipment, snapshot } of items) {
-      const isSelected = shipment.id === selectedShipmentId;
-      const color = RISK_COLORS[snapshot.riskLevel];
-      const commodity = COMMODITIES[shipment.commodityId];
-
-      L.polyline(shipment.route.coordinates, {
-        color: isSelected ? color : '#4D9CFF',
-        weight: isSelected ? 4 : 2,
-        opacity: isSelected ? 0.85 : 0.4,
-        dashArray: shipment.route.source === 'FALLBACK' ? '6 6' : undefined,
-      }).addTo(group);
-
-      L.marker([shipment.origin.lat, shipment.origin.lon], {
-        icon: createPinIcon('#4D9CFF', shipment.origin.name),
-      })
-        .bindPopup(
-          `<div class="text-xs text-[#080D18]"><strong>Origin:</strong> ${shipment.origin.name}</div>`
-        )
-        .addTo(group);
-
-      L.marker([shipment.destination.lat, shipment.destination.lon], {
-        icon: createPinIcon('#28D7C0', shipment.destination.name),
-      })
-        .bindPopup(
-          `<div class="text-xs text-[#080D18]"><strong>Destination:</strong> ${shipment.destination.name}</div>`
-        )
-        .addTo(group);
-
-      L.marker([snapshot.position.lat, snapshot.position.lon], {
-        icon: createTruckIcon(
-          snapshot.riskLevel,
-          snapshot.position.headingDeg,
-          isSelected
-        ),
-      })
-        .on('click', () => onSelectRef.current(shipment.id))
-        .bindPopup(
-          `<div class="space-y-1 text-xs text-[#080D18]">
-            <div class="font-bold">${shipment.id} — ${commodity.name}</div>
-            <div>Risk: <strong>${snapshot.riskLevel}</strong> (QI ${snapshot.qualityIndex.toFixed(1)})</div>
-            <div>Temp: ${snapshot.latestTemp?.toFixed(1) ?? 'N/A'}°C • Speed ${snapshot.speedKmh} km/h</div>
-            <div class="text-[10px] text-slate-600">GPS: SIMULATED (${Math.round(snapshot.position.progress * 100)}% complete)</div>
-          </div>`
-        )
-        .addTo(group);
-    }
-  }, [items, selectedShipmentId]);
-
   return (
-    <div
-      ref={hostRef}
-      className="h-[340px] w-full overflow-hidden rounded-xl bg-[var(--cg-surface-2)]"
-    />
+    <MapContainer
+      center={[16.8, 76.5]}
+      zoom={5}
+      className="cg-dark-map h-[340px] w-full rounded-xl bg-[#080D18]"
+      scrollWheelZoom={true}
+    >
+      <TileLayer
+        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+      />
+      {items.map(({ shipment, snapshot }) => {
+        const isSelected = shipment.id === selectedShipmentId;
+        const color = RISK_COLORS[snapshot.riskLevel];
+        const commodity = COMMODITIES[shipment.commodityId];
+        return (
+          <div key={shipment.id}>
+            <Polyline
+              positions={shipment.route.coordinates}
+              pathOptions={{
+                color: isSelected ? color : '#4D9CFF',
+                weight: isSelected ? 4 : 2,
+                opacity: isSelected ? 0.85 : 0.4,
+                dashArray: shipment.route.source === 'FALLBACK' ? '6 6' : undefined,
+              }}
+            />
+            <Marker
+              position={[shipment.origin.lat, shipment.origin.lon]}
+              icon={createPinIcon('#4D9CFF', shipment.origin.name)}
+            >
+              <Popup>
+                <div className="text-xs text-[#080D18]">
+                  <strong>Origin:</strong> {shipment.origin.name}
+                </div>
+              </Popup>
+            </Marker>
+            <Marker
+              position={[shipment.destination.lat, shipment.destination.lon]}
+              icon={createPinIcon('#E6EEF8', shipment.destination.name)}
+            >
+              <Popup>
+                <div className="text-xs text-[#080D18]">
+                  <strong>Destination:</strong> {shipment.destination.name}
+                </div>
+              </Popup>
+            </Marker>
+            <Marker
+              position={[snapshot.position.lat, snapshot.position.lon]}
+              icon={createTruckIcon(
+                snapshot.riskLevel,
+                snapshot.position.headingDeg,
+                isSelected
+              )}
+              eventHandlers={{
+                click: () => onSelectShipment(shipment.id),
+              }}
+            >
+              <Popup>
+                <div className="space-y-1 text-xs text-[#080D18]">
+                  <div className="font-bold">
+                    {shipment.id} — {commodity.name}
+                  </div>
+                  <div>
+                    Risk: <strong>{snapshot.riskLevel}</strong> (QI{' '}
+                    {snapshot.qualityIndex.toFixed(1)})
+                  </div>
+                  <div>
+                    Temp: {snapshot.latestTemp?.toFixed(1) ?? 'N/A'}°C • Speed{' '}
+                    {snapshot.speedKmh} km/h
+                  </div>
+                  <div className="text-[10px] text-slate-600">
+                    GPS: SIMULATED ({Math.round(snapshot.position.progress * 100)}%
+                    complete)
+                  </div>
+                </div>
+              </Popup>
+            </Marker>
+          </div>
+        );
+      })}
+    </MapContainer>
   );
 }

@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect } from 'react';
-import { usePathname, useRouter } from 'next/navigation';
 import { ArrowRight, CheckCircle2, RotateCcw, X } from 'lucide-react';
 import { ScreenId } from '@/lib/types';
 import { useChillGuardStore } from '@/store/useChillGuardStore';
@@ -72,9 +71,6 @@ export function DemoGuideDrawer() {
   const resetDemoState = useChillGuardStore((s) => s.resetDemoState);
   const activeScreen = useChillGuardStore((s) => s.activeScreen);
 
-  const pathname = usePathname();
-  const router = useRouter();
-
   useEffect(() => {
     if (!demoGuideOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -86,33 +82,24 @@ export function DemoGuideDrawer() {
 
   if (!demoGuideOpen) return null;
 
-  const navigateScreen = (screen: ScreenId) => {
-    const targetPath = `/${screen}`;
-    if (pathname === '/') {
-      setActiveScreen(screen);
-    } else if (pathname !== targetPath) {
-      router.push(targetPath);
-    }
-  };
-
   const handleGo = (step: DemoStep) => {
     if (step.selectHeroShipment) {
       setSelectedShipmentId('CG-2026-0001');
     }
-    navigateScreen(step.targetScreen);
+    setActiveScreen(step.targetScreen);
   };
 
   return (
     <aside
       aria-label="Demo Guide"
-      className="no-print cg-theme-transition fixed inset-y-0 right-0 z-40 flex w-full max-w-sm flex-col border-l border-[var(--cg-border)] bg-[var(--cg-bg-alt)] shadow-2xl"
+      className="no-print fixed inset-y-0 right-0 z-40 flex w-full max-w-sm flex-col border-l border-white/[0.08] bg-[#0B1322] shadow-2xl"
     >
-      <div className="flex items-center justify-between border-b border-[var(--cg-border)] px-4 py-3.5">
+      <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-3.5">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--cg-accent-text)]">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#28D7C0]">
             Operation Save the Shipment
           </p>
-          <h2 className="font-display text-sm font-bold text-[var(--cg-text)]">
+          <h2 className="text-sm font-semibold text-[#E6EEF8]">
             6-Step Demo Walkthrough
           </h2>
         </div>
@@ -121,7 +108,7 @@ export function DemoGuideDrawer() {
             type="button"
             onClick={resetDemoState}
             title="Reset demo state"
-            className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-[var(--cg-border)] bg-[var(--cg-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--cg-muted)] hover:text-[var(--cg-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cg-secondary)]"
+            className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2 py-1 text-[11px] text-[#8FA3BF] hover:text-[#E6EEF8]"
           >
             <RotateCcw className="h-3 w-3" aria-hidden="true" />
             <span>Reset</span>
@@ -130,7 +117,7 @@ export function DemoGuideDrawer() {
             type="button"
             onClick={() => setDemoGuideOpen(false)}
             aria-label="Close Demo Guide"
-            className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg text-[var(--cg-muted)] transition hover:bg-[var(--cg-surface)] hover:text-[var(--cg-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cg-secondary)]"
+            className="rounded-lg p-1.5 text-[#8FA3BF] transition hover:bg-[#111C30] hover:text-[#E6EEF8]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -143,38 +130,36 @@ export function DemoGuideDrawer() {
           return (
             <div
               key={step.number}
-              className={`rounded-2xl border p-3.5 transition ${
+              className={`rounded-xl border p-3.5 transition ${
                 isCurrent
-                  ? 'border-[var(--cg-status-good-border)] bg-[var(--cg-surface)] shadow-sm'
-                  : 'border-[var(--cg-border)] bg-[var(--cg-surface)]'
+                  ? 'border-[#28D7C0]/30 bg-[#111C30]'
+                  : 'border-white/[0.06] bg-[#111C30]/60'
               }`}
             >
               <div className="flex items-start gap-2">
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--cg-secondary-tint)] text-[11px] font-bold text-[var(--cg-secondary-text)]">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#4D9CFF]/20 text-[11px] font-bold text-[#4D9CFF]">
                   {step.number}
                 </span>
-                <h3 className="text-xs font-semibold text-[var(--cg-text)]">
+                <h3 className="text-xs font-semibold text-[#E6EEF8]">
                   {step.title}
                 </h3>
               </div>
-              <p className="mt-2 text-xs leading-relaxed text-[var(--cg-muted)]">
+              <p className="mt-2 text-xs leading-relaxed text-[#8FA3BF]">
                 {step.description}
               </p>
               <div className="mt-3 flex items-center justify-between">
-                <span className="inline-flex items-center gap-1 text-[11px] text-[var(--cg-muted)]">
+                <span className="inline-flex items-center gap-1 text-[11px] text-[#8FA3BF]">
                   {isCurrent && (
                     <>
-                      <CheckCircle2 className="h-3.5 w-3.5 text-[var(--cg-accent-text)]" />
-                      <span className="font-medium text-[var(--cg-accent-text)]">
-                        On this screen
-                      </span>
+                      <CheckCircle2 className="h-3.5 w-3.5 text-[#28D7C0]" />
+                      <span className="text-[#28D7C0]">On this screen</span>
                     </>
                   )}
                 </span>
                 <button
                   type="button"
                   onClick={() => handleGo(step)}
-                  className="inline-flex min-h-[36px] items-center gap-1 rounded-xl bg-[var(--cg-accent)] px-3 py-1 text-xs font-semibold text-[#080D18] transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cg-secondary)]"
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#28D7C0] px-2.5 py-1 text-xs font-semibold text-[#080D18] transition hover:bg-[#28D7C0]/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#28D7C0]"
                 >
                   <span>Go</span>
                   <ArrowRight className="h-3 w-3" aria-hidden="true" />
@@ -184,12 +169,12 @@ export function DemoGuideDrawer() {
           );
         })}
 
-        <div className="rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface-2)] p-3 text-[11px] text-[var(--cg-muted)]">
+        <div className="rounded-xl border border-white/[0.06] bg-[#080D18] p-3 text-[11px] text-[#8FA3BF]">
           After approving in Step 6, open{' '}
           <button
             type="button"
-            onClick={() => navigateScreen('social-impact')}
-            className="font-semibold text-[var(--cg-accent-text)] underline hover:text-[var(--cg-text)]"
+            onClick={() => setActiveScreen('social-impact')}
+            className="font-semibold text-[#28D7C0] underline hover:text-[#E6EEF8]"
           >
             Social Impact
           </button>{' '}

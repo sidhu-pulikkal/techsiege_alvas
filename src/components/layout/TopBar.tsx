@@ -4,7 +4,6 @@ import { useEffect } from 'react';
 import { Clock, Pause, Play, RotateCcw } from 'lucide-react';
 import { COMMODITIES } from '@/config/commodities';
 import { SourceBadge } from '@/components/common/SourceBadge';
-import { ThemeToggle } from '@/components/theme/ThemeToggle';
 import { formatISTClock, formatISTTimeOnly } from '@/lib/time';
 import { SimSpeed } from '@/lib/types';
 import { useChillGuardStore } from '@/store/useChillGuardStore';
@@ -41,19 +40,16 @@ export function TopBar() {
   ];
 
   return (
-    <header className="no-print cg-theme-transition flex flex-wrap items-center justify-between gap-3 border-b border-[var(--cg-border)] bg-[var(--cg-bg-alt)] px-4 py-3">
+    <header className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] bg-[#0B1322]/90 px-4 py-3 backdrop-blur">
       {/* Left: Sim Clock + Controls */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] px-3 py-1.5 shadow-sm">
-          <Clock
-            className="h-4 w-4 text-[var(--cg-accent-text)]"
-            aria-hidden="true"
-          />
+      <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex items-center gap-2 rounded-lg border border-white/[0.08] bg-[#111C30] px-3 py-1.5">
+          <Clock className="h-4 w-4 text-[#28D7C0]" aria-hidden="true" />
           <div>
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--cg-muted)]">
+            <div className="text-[10px] uppercase tracking-wider text-[#8FA3BF]">
               Sim Clock (IST)
             </div>
-            <div className="font-mono text-xs font-semibold text-[var(--cg-text)]">
+            <div className="font-mono text-xs font-medium text-[#E6EEF8]">
               {formatISTClock(simTime)}
             </div>
           </div>
@@ -63,20 +59,11 @@ export function TopBar() {
           type="button"
           onClick={togglePlaying}
           aria-label={isPlaying ? 'Pause simulation clock' : 'Play simulation clock'}
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cg-secondary)]"
-          style={
+          className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#28D7C0] ${
             isPlaying
-              ? {
-                  borderColor: 'var(--cg-status-watch-border)',
-                  backgroundColor: 'var(--cg-status-watch-bg)',
-                  color: 'var(--cg-status-watch-text)',
-                }
-              : {
-                  borderColor: 'var(--cg-status-good-border)',
-                  backgroundColor: 'var(--cg-status-good-bg)',
-                  color: 'var(--cg-status-good-text)',
-                }
-          }
+              ? 'border-[#F5B942]/40 bg-[#F5B942]/15 text-[#F5B942] hover:bg-[#F5B942]/25'
+              : 'border-[#28D7C0]/40 bg-[#28D7C0]/15 text-[#28D7C0] hover:bg-[#28D7C0]/25'
+          }`}
         >
           {isPlaying ? (
             <>
@@ -92,7 +79,7 @@ export function TopBar() {
         </button>
 
         <div
-          className="inline-flex min-h-[44px] items-center rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-1 shadow-sm"
+          className="inline-flex items-center rounded-lg border border-white/[0.08] bg-[#111C30] p-0.5"
           role="group"
           aria-label="Simulation speed"
         >
@@ -101,10 +88,10 @@ export function TopBar() {
               key={spd}
               type="button"
               onClick={() => setSimSpeed(spd)}
-              className={`min-h-[34px] rounded-lg px-2.5 py-1 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cg-secondary)] ${
+              className={`rounded-md px-2 py-1 text-xs font-medium transition ${
                 simSpeed === spd
-                  ? 'bg-[var(--cg-secondary)] text-[#080D18]'
-                  : 'text-[var(--cg-muted)] hover:text-[var(--cg-text)]'
+                  ? 'bg-[#4D9CFF] text-[#080D18] font-semibold'
+                  : 'text-[#8FA3BF] hover:text-[#E6EEF8]'
               }`}
             >
               {spd}×
@@ -117,7 +104,7 @@ export function TopBar() {
           onClick={resetDemoState}
           title="Reset simulation clock and demo state"
           aria-label="Reset simulation clock and demo state"
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] px-3 py-2 text-xs font-medium text-[var(--cg-muted)] shadow-sm transition hover:border-[var(--cg-text)] hover:text-[var(--cg-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cg-secondary)]"
+          className="inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-[#111C30] px-2.5 py-2 text-xs text-[#8FA3BF] transition hover:border-white/20 hover:text-[#E6EEF8]"
         >
           <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
           <span className="hidden sm:inline">Reset</span>
@@ -128,7 +115,7 @@ export function TopBar() {
       <div className="flex min-w-0 max-w-full items-center gap-2">
         <label
           htmlFor="active-shipment-select"
-          className="shrink-0 text-xs font-semibold text-[var(--cg-muted)]"
+          className="shrink-0 text-xs font-medium text-[#8FA3BF]"
         >
           Shipment:
         </label>
@@ -136,7 +123,7 @@ export function TopBar() {
           id="active-shipment-select"
           value={selectedShipmentId}
           onChange={(e) => setSelectedShipmentId(e.target.value)}
-          className="min-h-[44px] min-w-0 max-w-full truncate rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--cg-text)] shadow-sm focus:border-[var(--cg-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cg-secondary)] sm:max-w-sm"
+          className="min-w-0 max-w-full truncate rounded-lg border border-white/[0.1] bg-[#111C30] px-3 py-1.5 text-xs font-medium text-[#E6EEF8] focus:border-[#28D7C0] focus:outline-none sm:max-w-sm"
         >
           {shipments.map((sh) => {
             const commodityName = COMMODITIES[sh.commodityId]?.name ?? sh.commodityId;
@@ -149,24 +136,21 @@ export function TopBar() {
         </select>
       </div>
 
-      {/* Right: Data Source Status Chips + Theme Toggle */}
+      {/* Right: Data Source Status Chips */}
       <div className="flex flex-wrap items-center gap-2">
         {chipList.map((chip) => (
           <div
             key={chip.key}
             title={`${chip.provider} — ${chip.note}`}
-            className="flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] px-2.5 py-1 text-[11px] shadow-sm"
+            className="flex items-center gap-1.5 rounded-lg border border-white/[0.06] bg-[#111C30] px-2.5 py-1 text-[11px]"
           >
-            <span className="font-semibold text-[var(--cg-text)]">
-              {chip.label}:
-            </span>
+            <span className="font-medium text-[#E6EEF8]">{chip.label}:</span>
             <SourceBadge source={chip.source} detail={chip.provider} />
-            <span className="hidden font-mono text-[10px] text-[var(--cg-muted)] xl:inline">
+            <span className="hidden text-[10px] text-[#8FA3BF] xl:inline">
               {formatISTTimeOnly(chip.fetchedAt)}
             </span>
           </div>
         ))}
-        <ThemeToggle />
       </div>
     </header>
   );

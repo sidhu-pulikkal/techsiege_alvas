@@ -64,8 +64,8 @@ export const DEMO_SHIPMENTS: Shipment[] = [
     commodityId: 'tomato',
     variety: 'Hybrid Roma',
     quantityKg: 2000,
-    harvestDate: '2026-12-03',
-    initialQuality: 95,
+    harvestDate: '2026-12-01',
+    initialQuality: 71,
     origin: {
       name: 'Kolar',
       state: 'Karnataka',

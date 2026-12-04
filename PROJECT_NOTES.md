@@ -9,4 +9,15 @@
   - All API secrets stay strictly in `.env.local` (created empty) and `.gitignore` preserves `.env.example` while ignoring `.env.local`.
 - **Pages Working:** Command Centre (seeded shipments table + KPIs), Shipment Twin (Phase 1 config preview), Future Engine (Phase 3 preview), Decision Centre (Phase 4 weights preview), Social Impact (Phase 5 Measured vs Simulated preview), Data & Audit (source status, ASSUMED commodity/economic tables, future `Observation` sensor card), plus 6-step Demo Guide drawer and working TopBar sim clock.
 - **Verified Checks:** `npm run lint` (0 errors), `npm run build` (clean), browser test across all 6 screens + sim clock + Demo Guide at `http://localhost:3000` (0 console errors, 0 hydration warnings).
-- **Next Step:** Phase 2 — Live Data (`/api/weather`, `/api/prices`, `/api/routing`), Shelf-life TTQ + 200-run Monte Carlo engine, Virtual IoT Simulator, validation layer, Command Centre & Shipment Twin screens, and Vitest formula tests.
+- **Next Step:** Phase 3 — Food Future Engine (Scenarios A–E, Early Intervention Window, Time Machine counterfactual simulation).
+
+## Phase 2 — Live Data, Simulator, Twin (Completed & Verified)
+- **Decisions Made:**
+  - Switched Leaflet basemap tiles from `basemaps.cartocdn.com` (which currently returns `"API KEY REQUIRED"` watermark tiles to unauthenticated requests) to OpenStreetMap `tile.openstreetmap.org` styled with a dark-mode CSS filter (`.cg-dark-map`) and OpenStreetMap attribution so real India roads render crisply without needing a CARTO key.
+  - Hero demo `CG-2026-0001` starts at `initialQuality: 71` (post-harvest tomato entering transit in `Good` grade) so triggering Refrigeration Failure + 120-min Delay cleanly pushes cargo toward ambient (`29.1°C`), slashes remaining shelf life (`331h 40m -> 84h 59m`), and flips risk from `Good -> Watch`.
+- **Files Added:**
+  - Pure `src/lib/`: `fetchWithFallback.ts`, `prng.ts`, `shelfLife.ts`, `validation.ts`, `weather.ts`, `sensorSource.ts`, `simulator.ts`, `twin.ts`
+  - API routes: `src/app/api/weather/route.ts`, `src/app/api/prices/route.ts`, `src/app/api/routing/route.ts`
+  - Components: `NewShipmentDialog.tsx`, `FleetMap.tsx`/`FleetMapInner.tsx`, `TwinMap.tsx`/`TwinMapInner.tsx`, `TemperatureChart.tsx`/`Inner.tsx`, `QualityTrajectoryChart.tsx`/`Inner.tsx`, `Sparkline.tsx`
+  - Tests: `src/lib/__tests__/shelfLife.test.ts` (6 passing Vitest tests)
+- **Verified Checks:** `npm test` (`6 passed`), `npm run lint` (`0 errors`), `npm run build` (`clean`), browser verification across Command Centre, live OSRM routing (`LIVE API`), fallback weather/prices (`FALLBACK`), `Good -> Watch` escalation on Refrigeration Failure + 120m Delay, and New Shipment creation (`CG-2026-0004`) with `0` console errors.

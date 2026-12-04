@@ -18,6 +18,7 @@ const emptySubscribe = () => () => {};
 
 export default function HomePage() {
   const activeScreen = useChillGuardStore((s) => s.activeScreen);
+  const refreshAllLiveData = useChillGuardStore((s) => s.refreshAllLiveData);
   const hydrated = useSyncExternalStore(
     emptySubscribe,
     () => true,
@@ -26,7 +27,8 @@ export default function HomePage() {
 
   useEffect(() => {
     useChillGuardStore.persist.rehydrate();
-  }, []);
+    void refreshAllLiveData();
+  }, [refreshAllLiveData]);
 
   const renderScreen = () => {
     switch (activeScreen) {

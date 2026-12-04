@@ -1,19 +1,158 @@
 'use client';
 
-import { ArrowRight, Package, Route, ShieldAlert } from 'lucide-react';
-import { ASSUMPTIONS } from '@/config/assumptions';
+import { useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowRight,
+  Bell,
+  Compass,
+  Plus,
+  RefreshCw,
+} from 'lucide-react';
 import { COMMODITIES } from '@/config/commodities';
+import { NewShipmentDialog } from '@/components/common/NewShipmentDialog';
 import { SourceBadge } from '@/components/common/SourceBadge';
-import { formatISTDateTime } from '@/lib/time';
+import { StatusChip } from '@/components/common/StatusChip';
+import { Sparkline } from '@/components/charts/Sparkline';
+import { FleetMap } from '@/components/maps/FleetMap';
+import { getBandPriceFactor } from '@/lib/shelfLife';
+import { simulate } from '@/lib/simulator';
+import { formatISTTimeOnly } from '@/lib/time';
+import { buildTwinSnapshot } from '@/lib/twin';
+import { RiskLevel } from '@/lib/types';
 import { useChillGuardStore } from '@/store/useChillGuardStore';
+
+const RISK_SPARKLINE_COLOR: Record<RiskLevel, string> = {
+  Good: '#28D7C0',
+  Watch: '#F5B942',
+  'At risk': '#FF8A4C',
+  Critical: '#FF5470',
+};
 
 export function CommandCentreScreen() {
   const shipments = useChillGuardStore((s) => s.shipments);
   const selectedShipmentId = useChillGuardStore((s) => s.selectedShipmentId);
+  const simTime = useChillGuardStore((s) => s.simTime);
+  const faultLevel = useChillGuardStore((s) => s.faultLevel);
+  const weatherByShipment = useChillGuardStore((s) => s.weatherByShipment);
+  const pricesByShipment = useChillGuardStore((s) => s.pricesByShipment);
+  const liveLoading = useChillGuardStore((s) => s.liveLoading);
+
   const setSelectedShipmentId = useChillGuardStore((s) => s.setSelectedShipmentId);
   const setActiveScreen = useChillGuardStore((s) => s.setActiveScreen);
+  const refreshAllLiveData = useChillGuardStore((s) => s.refreshAllLiveData);
 
-  const totalKg = shipments.reduce((sum, s) => sum + s.quantityKg, 0);
+  const [newDialogOpen, setNewDialogOpen] = useState(false);
+
+  const fleetStates = useMemo(() => {
+    return shipments.map((shipment) => {
+      const weather = weatherByShipment[shipment.id];
+      const timeline = simulate(shipment, shipment.seed, shipment.events, simTime, {
+        faultLevel,
+        weatherData: weather,
+      });
+      const snapshot = buildTwinSnapshot(shipment, timeline, weather);
+      const commodity = COMMODITIES[shipment.commodityId];
+      const priceBundle = pricesByShipment[shipment.id];
+      const modalPrice =
+        priceBundle?.primaryMarket?.modalPricePerKg ?? commodity.fallbackPricePerKg;
+      const priceSource = priceBundle?.source ?? 'FALLBACK';
+
+      const fullValueInr = shipment.quantityKg * modalPrice;
+      const projectedFactor = getBandPriceFactor(
+        snapshot.arrivalQualityIndex.p50,
+        snapshot.arrivalConsumedLife.p50
+      );
+      const valueAtRiskInr = Math.max(
+        0,
+        Math.round(fullValueInr * (1 - projectedFactor))
+      );
+
+      return {
+        shipment,
+        timeline,
+        snapshot,
+        commodity,
+        modalPrice,
+        priceSource,
+        valueAtRiskInr,
+      };
+    });
+  }, [shipments, simTime, faultLevel, weatherByShipment, pricesByShipment]);
+
+  const atRiskShipments = fleetStates.filter(
+    (f) => f.snapshot.riskLevel !== 'Good' || f.snapshot.lossProbability >= 0.2
+  );
+  const kgExposed = fleetStates
+    .filter(
+      (f) =>
+        f.snapshot.riskLevel !== 'Good' || f.snapshot.lossProbability >= 0.15
+    )
+    .reduce((sum, f) => sum + f.shipment.quantityKg, 0);
+  const totalValueAtRiskInr = fleetStates.reduce(
+    (sum, f) => sum + f.valueAtRiskInr,
+    0
+  );
+
+  // Alert feed generated cleanly from active events, risk thresholds, and validation checks
+  const alerts = useMemo(() => {
+    const list: {
+      id: string;
+      shipmentId: string;
+      severity: 'critical' | 'warning' | 'info';
+      title: string;
+      detail: string;
+    }[] = [];
+
+    for (const item of fleetStates) {
+      const { shipment, snapshot } = item;
+      if (snapshot.insufficientData) {
+        list.push({
+          id: `insuff-${shipment.id}`,
+          shipmentId: shipment.id,
+          severity: 'critical',
+          title: `${shipment.id}: Insufficient data — human review required`,
+          detail: `Telemetry completeness ${snapshot.dataCompleteness}% (below 60% threshold or >3h gap).`,
+        });
+      }
+      if (snapshot.lossProbability >= 0.25) {
+        list.push({
+          id: `loss-${shipment.id}`,
+          shipmentId: shipment.id,
+          severity: 'critical',
+          title: `${shipment.id}: Elevated arrival loss estimate (${Math.round(
+            snapshot.lossProbability * 100
+          )}%)`,
+          detail: `Projected arrival QI P50 is ${snapshot.arrivalQualityIndex.p50.toFixed(
+            1
+          )}. Inspect Digital Twin or compare scenarios.`,
+        });
+      }
+      for (const ev of snapshot.activeEvents) {
+        list.push({
+          id: ev.id,
+          shipmentId: shipment.id,
+          severity: ev.type === 'refrigeration_failure' ? 'critical' : 'warning',
+          title: `${shipment.id}: ${ev.label}`,
+          detail: `Active simulated event (${ev.durationMinutes} min). Started at ${formatISTTimeOnly(
+            ev.startSimTime
+          )} IST.`,
+        });
+      }
+    }
+
+    if (list.length === 0) {
+      list.push({
+        id: 'fleet-nominal',
+        shipmentId: shipments[0]?.id ?? 'CG-2026-0001',
+        severity: 'info',
+        title: 'All monitored cold-chain corridors nominal',
+        detail:
+          'Trigger a Refrigeration Failure or Delay in Shipment Twin to watch risk escalate.',
+      });
+    }
+    return list;
+  }, [fleetStates, shipments]);
 
   return (
     <div className="space-y-6">
@@ -23,81 +162,219 @@ export function CommandCentreScreen() {
             Command Centre
           </h1>
           <p className="mt-1 text-sm text-[#8FA3BF]">
-            Fleet overview for perishable cold-chain shipments. Live telemetry,
-            fleet map, and risk alerts connect in Phase 2.
+            Live fleet digital twins combining Virtual IoT telemetry with OSRM
+            routing, OpenWeatherMap forecasts, and Agmarknet mandi prices.
           </p>
         </div>
-        <div className="flex items-center gap-2 rounded-lg border border-[#4D9CFF]/25 bg-[#4D9CFF]/10 px-3 py-1.5 text-xs text-[#4D9CFF]">
-          <span>Phase 1 Foundation — Seeded Fleet Loaded</span>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void refreshAllLiveData()}
+            disabled={liveLoading}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-[#111C30] px-3 py-2 text-xs font-medium text-[#E6EEF8] transition hover:border-[#4D9CFF]/40 disabled:opacity-60"
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 text-[#4D9CFF] ${
+                liveLoading ? 'animate-spin' : ''
+              }`}
+              aria-hidden="true"
+            />
+            <span>{liveLoading ? 'Refreshing Live APIs...' : 'Refresh Live Data'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setNewDialogOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#28D7C0] px-3.5 py-2 text-xs font-semibold text-[#080D18] transition hover:bg-[#28D7C0]/90"
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>New Shipment</span>
+          </button>
         </div>
       </div>
 
-      {/* Summary KPI Row (real seeded totals only; live risk counts arrive in Phase 2) */}
+      {/* KPI Row */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div className="cg-card p-4">
           <div className="flex items-center justify-between text-xs text-[#8FA3BF]">
-            <span>Seeded Shipments</span>
-            <SourceBadge source="ASSUMED" detail="Seeded hackathon demo fleet" />
+            <span>Active Shipments</span>
+            <SourceBadge source="SIMULATED" detail="Active virtual IoT twins" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="text-2xl font-bold text-[#28D7C0] cg-glow-teal">
               {shipments.length}
             </span>
-            <span className="text-xs text-[#8FA3BF]">active corridors</span>
+            <span className="text-xs text-[#8FA3BF]">
+              {shipments
+                .reduce((s, sh) => s + sh.quantityKg, 0)
+                .toLocaleString('en-IN')}{' '}
+              kg total
+            </span>
           </div>
         </div>
 
         <div className="cg-card p-4">
           <div className="flex items-center justify-between text-xs text-[#8FA3BF]">
-            <span>Cargo Volume</span>
-            <SourceBadge source="ASSUMED" detail="Sum of seeded shipment weights" />
+            <span>At-Risk / Watch Count</span>
+            <SourceBadge source="ESTIMATED" detail="Model estimate from TTQ engine" />
+          </div>
+          <div className="mt-2 flex items-baseline gap-2">
+            <span
+              className={`text-2xl font-bold ${
+                atRiskShipments.length > 0
+                  ? 'text-[#FF5470] cg-glow-critical'
+                  : 'text-[#28D7C0]'
+              }`}
+            >
+              {atRiskShipments.length}
+            </span>
+            <span className="text-xs text-[#8FA3BF]">
+              shipments needing attention
+            </span>
+          </div>
+        </div>
+
+        <div className="cg-card p-4">
+          <div className="flex items-center justify-between text-xs text-[#8FA3BF]">
+            <span>Cargo Exposed (kg)</span>
+            <SourceBadge source="ESTIMATED" detail="Model estimate" />
+          </div>
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="text-2xl font-bold text-[#F5B942]">
+              {kgExposed.toLocaleString('en-IN')} kg
+            </span>
+            <span className="text-xs text-[#8FA3BF]">model estimate</span>
+          </div>
+        </div>
+
+        <div className="cg-card p-4">
+          <div className="flex items-center justify-between text-xs text-[#8FA3BF]">
+            <span>Value at Risk (₹)</span>
+            <SourceBadge
+              source={fleetStates[0]?.priceSource ?? 'FALLBACK'}
+              detail="Based on market modal price × quality band discount"
+            />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="text-2xl font-bold text-[#E6EEF8]">
-              {totalKg.toLocaleString('en-IN')} kg
+              ₹{totalValueAtRiskInr.toLocaleString('en-IN')}
             </span>
-            <span className="text-xs text-[#8FA3BF]">perishable produce</span>
+            <span className="text-xs text-[#8FA3BF]">model estimate</span>
           </div>
-        </div>
-
-        <div className="cg-card p-4">
-          <div className="flex items-center justify-between text-xs text-[#8FA3BF]">
-            <span>Model Engine</span>
-            <SourceBadge source="ASSUMED" detail="Fixed TTQ Q10 formula" />
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="font-mono text-base font-semibold text-[#4D9CFF]">
-              {ASSUMPTIONS.modelVersion}
-            </span>
-          </div>
-          <p className="mt-1 text-[11px] text-[#8FA3BF]">
-            {ASSUMPTIONS.monteCarloRuns} Monte Carlo runs/forecast (Phase 2)
-          </p>
-        </div>
-
-        <div className="cg-card p-4">
-          <div className="flex items-center justify-between text-xs text-[#8FA3BF]">
-            <span>Live Risk &amp; Map</span>
-            <ShieldAlert className="h-4 w-4 text-[#8FA3BF]" aria-hidden="true" />
-          </div>
-          <p className="mt-2 text-xs leading-relaxed text-[#8FA3BF]">
-            Telemetry simulation, live OSRM road map, and at-risk KPIs activate
-            in <span className="font-medium text-[#E6EEF8]">Phase 2</span>.
-          </p>
         </div>
       </div>
 
-      {/* Seeded Shipments Table */}
+      {/* Fleet Map + Alerts / Recommendations */}
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+        <div className="cg-card overflow-hidden xl:col-span-2">
+          <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-3">
+            <div className="flex items-center gap-2">
+              <Compass className="h-4 w-4 text-[#28D7C0]" aria-hidden="true" />
+              <h2 className="text-sm font-semibold text-[#E6EEF8]">
+                Live Fleet Corridors
+              </h2>
+              <SourceBadge source="SIMULATED" detail="Vehicle GPS is simulated" />
+            </div>
+            <span className="text-[11px] text-[#8FA3BF]">
+              Click a vehicle marker to focus
+            </span>
+          </div>
+          <div className="p-3">
+            <FleetMap
+              items={fleetStates.map((f) => ({
+                shipment: f.shipment,
+                snapshot: f.snapshot,
+              }))}
+              selectedShipmentId={selectedShipmentId}
+              onSelectShipment={(id) => setSelectedShipmentId(id)}
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-4">
+          <div className="cg-card flex-1 p-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Bell className="h-4 w-4 text-[#F5B942]" aria-hidden="true" />
+                <h2 className="text-sm font-semibold text-[#E6EEF8]">
+                  Alert Feed
+                </h2>
+              </div>
+              <span className="text-[11px] text-[#8FA3BF]">
+                {alerts.length} active
+              </span>
+            </div>
+            <div className="mt-3 max-h-48 space-y-2 overflow-y-auto pr-1">
+              {alerts.map((al) => (
+                <button
+                  key={al.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedShipmentId(al.shipmentId);
+                    setActiveScreen('shipment-twin');
+                  }}
+                  className={`w-full rounded-lg border p-2.5 text-left transition hover:brightness-110 ${
+                    al.severity === 'critical'
+                      ? 'border-[#FF5470]/35 bg-[#FF5470]/10'
+                      : al.severity === 'warning'
+                        ? 'border-[#F5B942]/35 bg-[#F5B942]/10'
+                        : 'border-white/[0.06] bg-[#0C1729]'
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-[#E6EEF8]">
+                    {al.severity !== 'info' && (
+                      <AlertTriangle
+                        className={`h-3.5 w-3.5 shrink-0 ${
+                          al.severity === 'critical'
+                            ? 'text-[#FF5470]'
+                            : 'text-[#F5B942]'
+                        }`}
+                      />
+                    )}
+                    <span className="truncate">{al.title}</span>
+                  </div>
+                  <p className="mt-1 text-[11px] text-[#8FA3BF]">{al.detail}</p>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="cg-card p-4">
+            <h2 className="text-sm font-semibold text-[#E6EEF8]">
+              Top Recommendations
+            </h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-[#8FA3BF]">
+              {atRiskShipments.length > 0
+                ? `${atRiskShipments[0].shipment.id} shows ${atRiskShipments[0].snapshot.riskLevel} status (loss probability ${Math.round(
+                    atRiskShipments[0].snapshot.lossProbability * 100
+                  )}% model estimate). Open Shipment Twin to inspect telemetry or run Future Engine in Phase 3.`
+                : 'No urgent cold-chain breaches detected. Select CG-2026-0001 and trigger a simulated failure in Shipment Twin to evaluate interventions.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                if (atRiskShipments.length > 0) {
+                  setSelectedShipmentId(atRiskShipments[0].shipment.id);
+                }
+                setActiveScreen('shipment-twin');
+              }}
+              className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-[#28D7C0]/40 bg-[#28D7C0]/12 px-3 py-1.5 text-xs font-semibold text-[#28D7C0] transition hover:bg-[#28D7C0]/25"
+            >
+              <span>Inspect Selected Twin</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Shipments Table */}
       <div className="cg-card overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-4 py-3">
-          <div className="flex items-center gap-2">
-            <Package className="h-4 w-4 text-[#28D7C0]" aria-hidden="true" />
-            <h2 className="text-sm font-semibold text-[#E6EEF8]">
-              Seeded Cold-Chain Shipments
-            </h2>
-          </div>
+          <h2 className="text-sm font-semibold text-[#E6EEF8]">
+            Active Perishable Shipments
+          </h2>
           <span className="text-xs text-[#8FA3BF]">
-            Select a shipment to inspect or preview its Digital Twin
+            Click any shipment to open live telemetry &amp; uncertainty forecast
           </span>
         </div>
 
@@ -105,82 +382,100 @@ export function CommandCentreScreen() {
           <table className="w-full text-left text-xs">
             <thead className="border-b border-white/[0.06] bg-[#0C1729] text-[11px] uppercase tracking-wider text-[#8FA3BF]">
               <tr>
-                <th className="px-2.5 py-2.5">ID</th>
-                <th className="px-2.5 py-2.5">Commodity</th>
-                <th className="px-2.5 py-2.5">Qty</th>
-                <th className="px-2.5 py-2.5">Corridor</th>
-                <th className="px-2.5 py-2.5">Departure</th>
-                <th className="px-2.5 py-2.5">Route</th>
-                <th className="px-2.5 py-2.5">Quality</th>
-                <th className="px-2.5 py-2.5 text-right">Action</th>
+                <th className="px-3 py-2.5">ID</th>
+                <th className="px-3 py-2.5">Commodity</th>
+                <th className="px-3 py-2.5">Corridor</th>
+                <th className="px-3 py-2.5">Temp</th>
+                <th className="px-3 py-2.5">Current QI</th>
+                <th className="px-3 py-2.5">QI Trend</th>
+                <th className="px-3 py-2.5">Status</th>
+                <th className="px-3 py-2.5">ETA (IST)</th>
+                <th className="px-3 py-2.5 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/[0.05]">
-              {shipments.map((sh) => {
-                const commodity = COMMODITIES[sh.commodityId];
-                const isSelected = sh.id === selectedShipmentId;
+              {fleetStates.map(({ shipment, timeline, snapshot, commodity }) => {
+                const isSelected = shipment.id === selectedShipmentId;
+                const sparkValues = timeline.steps.map((s) => s.qualityIndex);
                 return (
                   <tr
-                    key={sh.id}
+                    key={shipment.id}
                     className={`transition ${
                       isSelected ? 'bg-[#16243E]/70' : 'hover:bg-[#16243E]/35'
                     }`}
                   >
-                    <td className="whitespace-nowrap px-2.5 py-3 font-mono font-semibold text-[#E6EEF8]">
-                      <div>{sh.id}</div>
-                      {sh.id === 'CG-2026-0001' && (
+                    <td className="whitespace-nowrap px-3 py-3 font-mono font-semibold text-[#E6EEF8]">
+                      <div>{shipment.id}</div>
+                      {shipment.id === 'CG-2026-0001' && (
                         <span className="mt-0.5 inline-block rounded bg-[#28D7C0]/15 px-1.5 py-0.5 font-sans text-[9px] font-semibold text-[#28D7C0]">
                           HERO DEMO
                         </span>
                       )}
                     </td>
-                    <td className="px-2.5 py-3">
+                    <td className="px-3 py-3">
                       <div className="font-medium text-[#E6EEF8]">
                         {commodity.name}
                       </div>
                       <div className="text-[11px] text-[#8FA3BF]">
-                        {sh.variety} • {commodity.setpointC}°C
+                        {shipment.quantityKg.toLocaleString('en-IN')} kg • Setpoint{' '}
+                        {commodity.setpointC}°C
                       </div>
                     </td>
-                    <td className="whitespace-nowrap px-2.5 py-3 text-[#E6EEF8]">
-                      {sh.quantityKg.toLocaleString('en-IN')} kg
-                    </td>
-                    <td className="px-2.5 py-3">
-                      <div className="flex items-center gap-1.5 text-[#E6EEF8]">
-                        <Route className="h-3.5 w-3.5 shrink-0 text-[#4D9CFF]" />
+                    <td className="px-3 py-3">
+                      <div className="text-[#E6EEF8]">
+                        {shipment.origin.name} → {shipment.destination.name}
+                      </div>
+                      <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#8FA3BF]">
                         <span>
-                          {sh.origin.name} → {sh.destination.name}
+                          {snapshot.position.distanceCoveredKm}/
+                          {shipment.route.distanceKm} km
                         </span>
-                      </div>
-                      <div className="text-[11px] text-[#8FA3BF]">
-                        {sh.origin.state} → {sh.destination.state}
+                        <SourceBadge source={shipment.route.source} />
                       </div>
                     </td>
-                    <td className="whitespace-nowrap px-2.5 py-3 font-mono text-[#E6EEF8]">
-                      {formatISTDateTime(sh.plannedDeparture)}
-                    </td>
-                    <td className="whitespace-nowrap px-2.5 py-3">
-                      <div className="flex items-center gap-1.5 text-[#E6EEF8]">
-                        <span>{sh.route.distanceKm} km</span>
-                        <SourceBadge source={sh.route.source} detail={sh.route.note} />
+                    <td className="whitespace-nowrap px-3 py-3">
+                      <div className="font-mono font-semibold text-[#E6EEF8]">
+                        {snapshot.latestTemp !== null
+                          ? `${snapshot.latestTemp.toFixed(1)}°C`
+                          : 'Missing'}
                       </div>
-                      <div className="text-[11px] text-[#8FA3BF]">
-                        ~{sh.route.durationHours}h @ {sh.route.avgSpeedKmh} km/h
-                      </div>
-                    </td>
-                    <td className="whitespace-nowrap px-2.5 py-3">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-semibold text-[#28D7C0]">
-                          QI {sh.initialQuality}
-                        </span>
-                        <SourceBadge source="ASSUMED" />
+                      <div className="mt-0.5">
+                        <SourceBadge
+                          source={
+                            timeline.steps[timeline.steps.length - 1]?.tempSource ??
+                            'SIMULATED'
+                          }
+                        />
                       </div>
                     </td>
-                    <td className="whitespace-nowrap px-2.5 py-3 text-right">
+                    <td className="whitespace-nowrap px-3 py-3">
+                      <div className="font-mono font-semibold text-[#E6EEF8]">
+                        {snapshot.qualityIndex.toFixed(1)}
+                      </div>
+                      <div className="text-[10px] text-[#8FA3BF]">
+                        Loss {Math.round(snapshot.lossProbability * 100)}% est.
+                      </div>
+                    </td>
+                    <td className="px-3 py-3">
+                      <Sparkline
+                        values={sparkValues}
+                        color={RISK_SPARKLINE_COLOR[snapshot.riskLevel]}
+                      />
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-3">
+                      <StatusChip level={snapshot.riskLevel} />
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-3 font-mono text-[#E6EEF8]">
+                      <div>{formatISTTimeOnly(snapshot.eta)} IST</div>
+                      <div className="text-[10px] text-[#8FA3BF]">
+                        {snapshot.speedKmh} km/h
+                      </div>
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-3 text-right">
                       <button
                         type="button"
                         onClick={() => {
-                          setSelectedShipmentId(sh.id);
+                          setSelectedShipmentId(shipment.id);
                           setActiveScreen('shipment-twin');
                         }}
                         className="inline-flex items-center gap-1 rounded-lg border border-[#28D7C0]/35 bg-[#28D7C0]/12 px-2.5 py-1.5 text-xs font-medium text-[#28D7C0] transition hover:bg-[#28D7C0]/25"
@@ -196,6 +491,11 @@ export function CommandCentreScreen() {
           </table>
         </div>
       </div>
+
+      <NewShipmentDialog
+        open={newDialogOpen}
+        onClose={() => setNewDialogOpen(false)}
+      />
     </div>
   );
 }

@@ -66,3 +66,17 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(40, 215, 192, 0.45);
 }
+
+/* Dark theme styling for OpenStreetMap tiles inside Leaflet */
+.cg-dark-map .leaflet-tile-pane {
+  filter: invert(92%) hue-rotate(180deg) brightness(0.92) contrast(0.9) saturate(0.75);
+}
+
+.cg-dark-map .leaflet-control-attribution {
+  background: rgba(8, 13, 24, 0.78) !important;
+  color: #8fa3bf !important;
+}
+
+.cg-dark-map .leaflet-control-attribution a {
+  color: #4d9cff !important;
+}

@@ -1,5 +1,6 @@
 'use client';
 
+import { CSSProperties } from 'react';
 import {
   AlertOctagon,
   AlertTriangle,
@@ -13,40 +14,61 @@ export type StatusChipLevel = RiskLevel | 'Blocked';
 
 const CHIP_STYLES: Record<
   StatusChipLevel,
-  { text: string; classes: string; Icon: typeof CheckCircle2 }
+  { text: string; style: CSSProperties; Icon: typeof CheckCircle2 }
 > = {
   Good: {
     text: 'Good',
-    classes: 'border-[#28D7C0]/35 bg-[#28D7C0]/12 text-[#28D7C0]',
+    style: {
+      color: 'var(--cg-status-good-text)',
+      backgroundColor: 'var(--cg-status-good-bg)',
+      borderColor: 'var(--cg-status-good-border)',
+    },
     Icon: CheckCircle2,
   },
   Watch: {
     text: 'Watch',
-    classes: 'border-[#F5B942]/35 bg-[#F5B942]/12 text-[#F5B942]',
+    style: {
+      color: 'var(--cg-status-watch-text)',
+      backgroundColor: 'var(--cg-status-watch-bg)',
+      borderColor: 'var(--cg-status-watch-border)',
+    },
     Icon: Eye,
   },
   'At risk': {
     text: 'At risk',
-    classes: 'border-[#FF8A4C]/35 bg-[#FF8A4C]/12 text-[#FF8A4C]',
+    style: {
+      color: 'var(--cg-status-risk-text)',
+      backgroundColor: 'var(--cg-status-risk-bg)',
+      borderColor: 'var(--cg-status-risk-border)',
+    },
     Icon: AlertTriangle,
   },
   Critical: {
     text: 'Critical',
-    classes: 'border-[#FF5470]/35 bg-[#FF5470]/12 text-[#FF5470]',
+    style: {
+      color: 'var(--cg-status-critical-text)',
+      backgroundColor: 'var(--cg-status-critical-bg)',
+      borderColor: 'var(--cg-status-critical-border)',
+    },
     Icon: AlertOctagon,
   },
   Blocked: {
     text: 'Blocked',
-    classes: 'border-[#FF5470]/45 bg-[#FF5470]/15 text-[#FF5470]',
+    style: {
+      color: 'var(--cg-status-critical-text)',
+      backgroundColor: 'var(--cg-status-critical-bg)',
+      borderColor: 'var(--cg-status-critical-border)',
+    },
     Icon: Ban,
   },
 };
 
 export function StatusChip({ level }: { level: StatusChipLevel }) {
-  const { text, classes, Icon } = CHIP_STYLES[level];
+  const { text, style, Icon } = CHIP_STYLES[level];
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${classes}`}
+      style={style}
+      className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-semibold"
     >
       <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
       <span>{text}</span>

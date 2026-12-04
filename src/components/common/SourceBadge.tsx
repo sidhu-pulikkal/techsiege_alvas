@@ -13,23 +13,23 @@ const BADGE_CONFIG: Record<
 > = {
   SIMULATED: {
     label: 'SIMULATED',
-    className: 'border-[#4D9CFF]/30 bg-[#4D9CFF]/10 text-[#4D9CFF]',
+    className: 'border-[#C8D7E0] bg-[#EEF4F7] text-[#2F5266]',
   },
   LIVE_API: {
     label: 'LIVE API',
-    className: 'border-[#28D7C0]/35 bg-[#28D7C0]/12 text-[#28D7C0]',
+    className: 'border-[#B8D7DC] bg-[#E8F3F5] text-[#153F46]',
   },
   ESTIMATED: {
     label: 'ESTIMATED',
-    className: 'border-[#F5B942]/35 bg-[#F5B942]/10 text-[#F5B942]',
+    className: 'border-[#E6D3A3] bg-[#FBF6E8] text-[#7A5200]',
   },
   ASSUMED: {
     label: 'ASSUMED',
-    className: 'border-[#8FA3BF]/30 bg-[#8FA3BF]/10 text-[#8FA3BF]',
+    className: 'border-[#D5DCDD] bg-[#F1F4F4] text-[#4C595E]',
   },
   FALLBACK: {
     label: 'FALLBACK',
-    className: 'border-[#FF8A4C]/35 bg-[#FF8A4C]/12 text-[#FF8A4C]',
+    className: 'border-[#E9C8B6] bg-[#FDF1EB] text-[#9A3A12]',
   },
 };
 
@@ -38,9 +38,9 @@ export function SourceBadge({ source, detail }: SourceBadgeProps) {
   return (
     <span
       title={detail}
-      className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${cfg.className}`}
+      className={`inline-flex shrink-0 items-center rounded border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide whitespace-nowrap ${cfg.className}`}
     >
-      <span>{cfg.label}</span>
+      {cfg.label}
     </span>
   );
 }

@@ -26,20 +26,23 @@ export default function TemperatureChartInner({
     return obs?.validity === 'invalid' && s.rawTempC !== null ? s.rawTempC : null;
   });
 
-  const markLines: { yAxis: number; name: string; lineStyle: { color: string; type: string } }[] =
-    [
-      {
-        yAxis: commodity.setpointC,
-        name: `Setpoint ${commodity.setpointC}°C`,
-        lineStyle: { color: '#28D7C0', type: 'dashed' },
-      },
-    ];
+  const markLines: {
+    yAxis: number;
+    name: string;
+    lineStyle: { color: string; type: string };
+  }[] = [
+    {
+      yAxis: commodity.setpointC,
+      name: `Setpoint ${commodity.setpointC}°C`,
+      lineStyle: { color: '#1F5C66', type: 'dashed' },
+    },
+  ];
 
   if (commodity.chillInjuryBelowC !== null) {
     markLines.push({
       yAxis: commodity.chillInjuryBelowC,
       name: `Chill-injury <${commodity.chillInjuryBelowC}°C`,
-      lineStyle: { color: '#4D9CFF', type: 'dotted' },
+      lineStyle: { color: '#3E667D', type: 'dotted' },
     });
   }
 
@@ -47,32 +50,33 @@ export default function TemperatureChartInner({
     backgroundColor: 'transparent',
     tooltip: {
       trigger: 'axis',
-      backgroundColor: '#0B1322',
-      borderColor: 'rgba(255,255,255,0.12)',
-      textStyle: { color: '#E6EEF8', fontSize: 12 },
+      backgroundColor: '#FFFFFF',
+      borderColor: '#DDE4E5',
+      borderWidth: 1,
+      textStyle: { color: '#1B2326', fontSize: 12 },
     },
     legend: {
       top: 0,
       left: 0,
       type: 'scroll',
       itemGap: 12,
-      textStyle: { color: '#8FA3BF', fontSize: 11 },
-      pageIconColor: '#28D7C0',
-      pageTextStyle: { color: '#8FA3BF' },
+      textStyle: { color: '#627075', fontSize: 11 },
+      pageIconColor: '#1F5C66',
+      pageTextStyle: { color: '#627075' },
     },
-    grid: { top: 54, right: 20, bottom: 28, left: 48 },
+    grid: { top: 52, right: 20, bottom: 28, left: 48 },
     xAxis: {
       type: 'category',
       data: times,
-      axisLabel: { color: '#8FA3BF', fontSize: 10 },
-      axisLine: { lineStyle: { color: 'rgba(255,255,255,0.12)' } },
+      axisLabel: { color: '#627075', fontSize: 10 },
+      axisLine: { lineStyle: { color: '#DDE4E5' } },
     },
     yAxis: {
       type: 'value',
       name: '°C',
-      nameTextStyle: { color: '#8FA3BF', fontSize: 11 },
-      axisLabel: { color: '#8FA3BF', fontSize: 10 },
-      splitLine: { lineStyle: { color: 'rgba(255,255,255,0.06)' } },
+      nameTextStyle: { color: '#627075', fontSize: 11 },
+      axisLabel: { color: '#627075', fontSize: 10 },
+      splitLine: { lineStyle: { color: '#EDF1F1' } },
     },
     series: [
       {
@@ -81,11 +85,11 @@ export default function TemperatureChartInner({
         data: cargoTemps,
         smooth: true,
         showSymbol: false,
-        lineStyle: { width: 2.5, color: '#28D7C0' },
-        itemStyle: { color: '#28D7C0' },
+        lineStyle: { width: 2.2, color: '#1F5C66' },
+        itemStyle: { color: '#1F5C66' },
         markArea: {
           silent: true,
-          itemStyle: { color: 'rgba(40, 215, 192, 0.08)' },
+          itemStyle: { color: 'rgba(31, 92, 102, 0.08)' },
           data: [
             [
               { yAxis: commodity.setpointC - 1.5 },
@@ -95,7 +99,7 @@ export default function TemperatureChartInner({
         },
         markLine: {
           symbol: 'none',
-          label: { color: '#8FA3BF', fontSize: 10, position: 'insideEndTop' },
+          label: { color: '#627075', fontSize: 10, position: 'insideEndTop' },
           data: markLines,
         },
       },
@@ -104,7 +108,7 @@ export default function TemperatureChartInner({
         type: 'scatter',
         data: estimatedPoints,
         symbolSize: 7,
-        itemStyle: { color: '#F5B942' },
+        itemStyle: { color: '#9A6700' },
       },
       {
         name: 'Discarded Outlier (Invalid)',
@@ -112,7 +116,7 @@ export default function TemperatureChartInner({
         data: invalidPoints,
         symbol: 'diamond',
         symbolSize: 8,
-        itemStyle: { color: '#FF5470' },
+        itemStyle: { color: '#B91C1C' },
       },
       {
         name: 'Ambient Temp',
@@ -120,8 +124,8 @@ export default function TemperatureChartInner({
         data: ambientTemps,
         smooth: true,
         showSymbol: false,
-        lineStyle: { width: 1.5, type: 'dashed', color: '#8FA3BF' },
-        itemStyle: { color: '#8FA3BF' },
+        lineStyle: { width: 1.5, type: 'dashed', color: '#627075' },
+        itemStyle: { color: '#627075' },
       },
     ],
   };

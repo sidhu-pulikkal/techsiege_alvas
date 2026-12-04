@@ -23,10 +23,10 @@ import { RiskLevel } from '@/lib/types';
 import { useChillGuardStore } from '@/store/useChillGuardStore';
 
 const RISK_SPARKLINE_COLOR: Record<RiskLevel, string> = {
-  Good: '#28D7C0',
-  Watch: '#F5B942',
-  'At risk': '#FF8A4C',
-  Critical: '#FF5470',
+  Good: '#1F7A54',
+  Watch: '#9A6700',
+  'At risk': '#C05621',
+  Critical: '#B91C1C',
 };
 
 export function CommandCentreScreen() {
@@ -158,10 +158,10 @@ export function CommandCentreScreen() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-[#E6EEF8]">
+          <h1 className="text-xl font-semibold tracking-tight text-[#1B2326]">
             Command Centre
           </h1>
-          <p className="mt-1 text-sm text-[#8FA3BF]">
+          <p className="mt-1 text-sm text-[#627075]">
             Live fleet digital twins combining Virtual IoT telemetry with OSRM
             routing, OpenWeatherMap forecasts, and Agmarknet mandi prices.
           </p>
@@ -172,12 +172,13 @@ export function CommandCentreScreen() {
             type="button"
             onClick={() => void refreshAllLiveData()}
             disabled={liveLoading}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-[#111C30] px-3 py-2 text-xs font-medium text-[#E6EEF8] transition hover:border-[#4D9CFF]/40 disabled:opacity-60"
+            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-[#DDE4E5] bg-white px-3 text-xs font-medium text-[#1B2326] transition-colors hover:bg-[#F5F7F7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F5C66] disabled:opacity-55"
           >
             <RefreshCw
-              className={`h-3.5 w-3.5 text-[#4D9CFF] ${
+              className={`h-3.5 w-3.5 text-[#3E667D] ${
                 liveLoading ? 'animate-spin' : ''
               }`}
+              strokeWidth={1.75}
               aria-hidden="true"
             />
             <span>{liveLoading ? 'Refreshing Live APIs...' : 'Refresh Live Data'}</span>
@@ -185,26 +186,26 @@ export function CommandCentreScreen() {
           <button
             type="button"
             onClick={() => setNewDialogOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#28D7C0] px-3.5 py-2 text-xs font-semibold text-[#080D18] transition hover:bg-[#28D7C0]/90"
+            className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#1F5C66] px-3.5 text-xs font-medium text-white transition-colors hover:bg-[#153F46] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F5C66]"
           >
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            <Plus className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
             <span>New Shipment</span>
           </button>
         </div>
       </div>
 
-      {/* KPI Row */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="cg-card p-4">
-          <div className="flex items-center justify-between text-xs text-[#8FA3BF]">
-            <span>Active Shipments</span>
+      {/* KPI Strip */}
+      <div className="grid grid-cols-1 gap-px overflow-hidden rounded-md border border-[#DDE4E5] bg-[#DDE4E5] sm:grid-cols-2 xl:grid-cols-4">
+        <div className="bg-white p-4">
+          <div className="flex items-center justify-between gap-2 text-xs text-[#627075]">
+            <span className="font-medium">Active Shipments</span>
             <SourceBadge source="SIMULATED" detail="Active virtual IoT twins" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-[#28D7C0] cg-glow-teal">
+            <span className="tabular-nums text-2xl font-semibold text-[#1F5C66]">
               {shipments.length}
             </span>
-            <span className="text-xs text-[#8FA3BF]">
+            <span className="tabular-nums text-xs text-[#627075]">
               {shipments
                 .reduce((s, sh) => s + sh.quantityKg, 0)
                 .toLocaleString('en-IN')}{' '}
@@ -213,70 +214,68 @@ export function CommandCentreScreen() {
           </div>
         </div>
 
-        <div className="cg-card p-4">
-          <div className="flex items-center justify-between text-xs text-[#8FA3BF]">
-            <span>At-Risk / Watch Count</span>
+        <div className="bg-white p-4">
+          <div className="flex items-center justify-between gap-2 text-xs text-[#627075]">
+            <span className="font-medium">At-Risk / Watch Count</span>
             <SourceBadge source="ESTIMATED" detail="Model estimate from TTQ engine" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span
-              className={`text-2xl font-bold ${
-                atRiskShipments.length > 0
-                  ? 'text-[#FF5470] cg-glow-critical'
-                  : 'text-[#28D7C0]'
+              className={`tabular-nums text-2xl font-semibold ${
+                atRiskShipments.length > 0 ? 'text-[#B91C1C]' : 'text-[#1F7A54]'
               }`}
             >
               {atRiskShipments.length}
             </span>
-            <span className="text-xs text-[#8FA3BF]">
+            <span className="text-xs text-[#627075]">
               shipments needing attention
             </span>
           </div>
         </div>
 
-        <div className="cg-card p-4">
-          <div className="flex items-center justify-between text-xs text-[#8FA3BF]">
-            <span>Cargo Exposed (kg)</span>
+        <div className="bg-white p-4">
+          <div className="flex items-center justify-between gap-2 text-xs text-[#627075]">
+            <span className="font-medium">Cargo Exposed (kg)</span>
             <SourceBadge source="ESTIMATED" detail="Model estimate" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-[#F5B942]">
+            <span className="tabular-nums text-2xl font-semibold text-[#9A6700]">
               {kgExposed.toLocaleString('en-IN')} kg
             </span>
-            <span className="text-xs text-[#8FA3BF]">model estimate</span>
+            <span className="text-xs text-[#627075]">model estimate</span>
           </div>
         </div>
 
-        <div className="cg-card p-4">
-          <div className="flex items-center justify-between text-xs text-[#8FA3BF]">
-            <span>Value at Risk (₹)</span>
+        <div className="bg-white p-4">
+          <div className="flex items-center justify-between gap-2 text-xs text-[#627075]">
+            <span className="font-medium">Value at Risk (₹)</span>
             <SourceBadge
               source={fleetStates[0]?.priceSource ?? 'FALLBACK'}
               detail="Based on market modal price × quality band discount"
             />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-[#E6EEF8]">
+            <span className="tabular-nums text-2xl font-semibold text-[#1B2326]">
               ₹{totalValueAtRiskInr.toLocaleString('en-IN')}
             </span>
-            <span className="text-xs text-[#8FA3BF]">model estimate</span>
+            <span className="text-xs text-[#627075]">model estimate</span>
           </div>
         </div>
       </div>
 
       {/* Fleet Map + Alerts / Recommendations */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <div className="cg-card overflow-hidden xl:col-span-2">
-          <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-3">
+        <div className="cg-panel overflow-hidden xl:col-span-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DDE4E5] bg-[#F5F7F7]/70 px-4 py-2.5">
             <div className="flex items-center gap-2">
-              <Compass className="h-4 w-4 text-[#28D7C0]" aria-hidden="true" />
-              <h2 className="text-sm font-semibold text-[#E6EEF8]">
+              <Compass className="h-4 w-4 text-[#1F5C66]" strokeWidth={1.75} aria-hidden="true" />
+              <h2 className="text-sm font-semibold text-[#1B2326]">
                 Live Fleet Corridors
               </h2>
               <SourceBadge source="SIMULATED" detail="Vehicle GPS is simulated" />
             </div>
-            <span className="text-[11px] text-[#8FA3BF]">
-              Click a vehicle marker to focus
+            <span className="tabular-nums text-[11px] text-[#627075]">
+              Last updated: {formatISTTimeOnly(simTime)} IST • Click a vehicle marker to focus
             </span>
           </div>
           <div className="p-3">
@@ -292,15 +291,15 @@ export function CommandCentreScreen() {
         </div>
 
         <div className="flex flex-col gap-4">
-          <div className="cg-card flex-1 p-4">
+          <div className="cg-panel flex-1 p-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Bell className="h-4 w-4 text-[#F5B942]" aria-hidden="true" />
-                <h2 className="text-sm font-semibold text-[#E6EEF8]">
+                <Bell className="h-4 w-4 text-[#9A6700]" strokeWidth={1.75} aria-hidden="true" />
+                <h2 className="text-sm font-semibold text-[#1B2326]">
                   Alert Feed
                 </h2>
               </div>
-              <span className="text-[11px] text-[#8FA3BF]">
+              <span className="tabular-nums text-[11px] font-medium text-[#627075]">
                 {alerts.length} active
               </span>
             </div>
@@ -313,37 +312,38 @@ export function CommandCentreScreen() {
                     setSelectedShipmentId(al.shipmentId);
                     setActiveScreen('shipment-twin');
                   }}
-                  className={`w-full rounded-lg border p-2.5 text-left transition hover:brightness-110 ${
+                  className={`w-full rounded-md border p-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F5C66] ${
                     al.severity === 'critical'
-                      ? 'border-[#FF5470]/35 bg-[#FF5470]/10'
+                      ? 'border-[#E8BDC5] bg-[#FBECEF] hover:bg-[#F6DFE4]'
                       : al.severity === 'warning'
-                        ? 'border-[#F5B942]/35 bg-[#F5B942]/10'
-                        : 'border-white/[0.06] bg-[#0C1729]'
+                        ? 'border-[#E6D4A6] bg-[#FBF5E4] hover:bg-[#F5EACA]'
+                        : 'border-[#DDE4E5] bg-[#F5F7F7] hover:bg-[#EDF1F1]'
                   }`}
                 >
-                  <div className="flex items-center gap-1.5 text-xs font-semibold text-[#E6EEF8]">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-[#1B2326]">
                     {al.severity !== 'info' && (
                       <AlertTriangle
                         className={`h-3.5 w-3.5 shrink-0 ${
                           al.severity === 'critical'
-                            ? 'text-[#FF5470]'
-                            : 'text-[#F5B942]'
+                            ? 'text-[#9F1D35]'
+                            : 'text-[#9A6700]'
                         }`}
+                        strokeWidth={1.75}
                       />
                     )}
                     <span className="truncate">{al.title}</span>
                   </div>
-                  <p className="mt-1 text-[11px] text-[#8FA3BF]">{al.detail}</p>
+                  <p className="mt-1 text-[11px] text-[#4B585C]">{al.detail}</p>
                 </button>
               ))}
             </div>
           </div>
 
-          <div className="cg-card p-4">
-            <h2 className="text-sm font-semibold text-[#E6EEF8]">
+          <div className="cg-panel p-4">
+            <h2 className="text-sm font-semibold text-[#1B2326]">
               Top Recommendations
             </h2>
-            <p className="mt-1.5 text-xs leading-relaxed text-[#8FA3BF]">
+            <p className="mt-1.5 text-xs leading-relaxed text-[#4B585C]">
               {atRiskShipments.length > 0
                 ? `${atRiskShipments[0].shipment.id} shows ${atRiskShipments[0].snapshot.riskLevel} status (loss probability ${Math.round(
                     atRiskShipments[0].snapshot.lossProbability * 100
@@ -358,29 +358,29 @@ export function CommandCentreScreen() {
                 }
                 setActiveScreen('shipment-twin');
               }}
-              className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-[#28D7C0]/40 bg-[#28D7C0]/12 px-3 py-1.5 text-xs font-semibold text-[#28D7C0] transition hover:bg-[#28D7C0]/25"
+              className="mt-3 inline-flex h-8 items-center gap-1.5 rounded-md border border-[#BBD3D7] bg-[#EDF5F6] px-3 text-xs font-medium text-[#153F46] transition-colors hover:bg-[#DCECEF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F5C66]"
             >
               <span>Inspect Selected Twin</span>
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
             </button>
           </div>
         </div>
       </div>
 
       {/* Shipments Table */}
-      <div className="cg-card overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-4 py-3">
-          <h2 className="text-sm font-semibold text-[#E6EEF8]">
+      <div className="cg-panel overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DDE4E5] bg-[#F5F7F7]/70 px-4 py-3">
+          <h2 className="text-sm font-semibold text-[#1B2326]">
             Active Perishable Shipments
           </h2>
-          <span className="text-xs text-[#8FA3BF]">
+          <span className="text-xs text-[#627075]">
             Click any shipment to open live telemetry &amp; uncertainty forecast
           </span>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-white/[0.06] bg-[#0C1729] text-[11px] uppercase tracking-wider text-[#8FA3BF]">
+            <thead className="border-b border-[#DDE4E5] bg-[#F5F7F7] text-[11px] font-semibold uppercase tracking-wider text-[#627075]">
               <tr>
                 <th className="px-3 py-2.5">ID</th>
                 <th className="px-3 py-2.5">Commodity</th>
@@ -393,39 +393,39 @@ export function CommandCentreScreen() {
                 <th className="px-3 py-2.5 text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/[0.05]">
+            <tbody className="divide-y divide-[#DDE4E5]">
               {fleetStates.map(({ shipment, timeline, snapshot, commodity }) => {
                 const isSelected = shipment.id === selectedShipmentId;
                 const sparkValues = timeline.steps.map((s) => s.qualityIndex);
                 return (
                   <tr
                     key={shipment.id}
-                    className={`transition ${
-                      isSelected ? 'bg-[#16243E]/70' : 'hover:bg-[#16243E]/35'
+                    className={`transition-colors ${
+                      isSelected ? 'bg-[#EDF5F6]/70' : 'hover:bg-[#F5F7F7]'
                     }`}
                   >
-                    <td className="whitespace-nowrap px-3 py-3 font-mono font-semibold text-[#E6EEF8]">
+                    <td className="whitespace-nowrap px-3 py-3 font-mono font-semibold text-[#1B2326]">
                       <div>{shipment.id}</div>
                       {shipment.id === 'CG-2026-0001' && (
-                        <span className="mt-0.5 inline-block rounded bg-[#28D7C0]/15 px-1.5 py-0.5 font-sans text-[9px] font-semibold text-[#28D7C0]">
+                        <span className="mt-0.5 inline-block rounded border border-[#BBD3D7] bg-[#EDF5F6] px-1.5 py-0.5 font-sans text-[9px] font-semibold text-[#153F46]">
                           HERO DEMO
                         </span>
                       )}
                     </td>
                     <td className="px-3 py-3">
-                      <div className="font-medium text-[#E6EEF8]">
+                      <div className="font-medium text-[#1B2326]">
                         {commodity.name}
                       </div>
-                      <div className="text-[11px] text-[#8FA3BF]">
+                      <div className="tabular-nums text-[11px] text-[#627075]">
                         {shipment.quantityKg.toLocaleString('en-IN')} kg • Setpoint{' '}
                         {commodity.setpointC}°C
                       </div>
                     </td>
                     <td className="px-3 py-3">
-                      <div className="text-[#E6EEF8]">
+                      <div className="text-[#1B2326]">
                         {shipment.origin.name} → {shipment.destination.name}
                       </div>
-                      <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#8FA3BF]">
+                      <div className="tabular-nums mt-0.5 flex items-center gap-1.5 text-[11px] text-[#627075]">
                         <span>
                           {snapshot.position.distanceCoveredKm}/
                           {shipment.route.distanceKm} km
@@ -434,7 +434,7 @@ export function CommandCentreScreen() {
                       </div>
                     </td>
                     <td className="whitespace-nowrap px-3 py-3">
-                      <div className="font-mono font-semibold text-[#E6EEF8]">
+                      <div className="tabular-nums font-mono font-semibold text-[#1B2326]">
                         {snapshot.latestTemp !== null
                           ? `${snapshot.latestTemp.toFixed(1)}°C`
                           : 'Missing'}
@@ -449,10 +449,10 @@ export function CommandCentreScreen() {
                       </div>
                     </td>
                     <td className="whitespace-nowrap px-3 py-3">
-                      <div className="font-mono font-semibold text-[#E6EEF8]">
+                      <div className="tabular-nums font-mono font-semibold text-[#1B2326]">
                         {snapshot.qualityIndex.toFixed(1)}
                       </div>
-                      <div className="text-[10px] text-[#8FA3BF]">
+                      <div className="tabular-nums text-[10px] text-[#627075]">
                         Loss {Math.round(snapshot.lossProbability * 100)}% est.
                       </div>
                     </td>
@@ -465,9 +465,9 @@ export function CommandCentreScreen() {
                     <td className="whitespace-nowrap px-3 py-3">
                       <StatusChip level={snapshot.riskLevel} />
                     </td>
-                    <td className="whitespace-nowrap px-3 py-3 font-mono text-[#E6EEF8]">
+                    <td className="tabular-nums whitespace-nowrap px-3 py-3 font-mono text-[#1B2326]">
                       <div>{formatISTTimeOnly(snapshot.eta)} IST</div>
-                      <div className="text-[10px] text-[#8FA3BF]">
+                      <div className="text-[10px] text-[#627075]">
                         {snapshot.speedKmh} km/h
                       </div>
                     </td>
@@ -478,10 +478,10 @@ export function CommandCentreScreen() {
                           setSelectedShipmentId(shipment.id);
                           setActiveScreen('shipment-twin');
                         }}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#28D7C0]/35 bg-[#28D7C0]/12 px-2.5 py-1.5 text-xs font-medium text-[#28D7C0] transition hover:bg-[#28D7C0]/25"
+                        className="inline-flex h-8 items-center gap-1 rounded-md border border-[#BBD3D7] bg-white px-2.5 text-xs font-medium text-[#153F46] transition-colors hover:bg-[#EDF5F6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F5C66]"
                       >
                         <span>Inspect Twin</span>
-                        <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                        <ArrowRight className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
                       </button>
                     </td>
                   </tr>

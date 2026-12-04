@@ -17,27 +17,27 @@ const CHIP_STYLES: Record<
 > = {
   Good: {
     text: 'Good',
-    classes: 'border-[#28D7C0]/35 bg-[#28D7C0]/12 text-[#28D7C0]',
+    classes: 'border-[#B5D6DA] bg-[#E7F3F4] text-[#153F46]',
     Icon: CheckCircle2,
   },
   Watch: {
     text: 'Watch',
-    classes: 'border-[#F5B942]/35 bg-[#F5B942]/12 text-[#F5B942]',
+    classes: 'border-[#E6CFA0] bg-[#FBF5E4] text-[#7A5200]',
     Icon: Eye,
   },
   'At risk': {
     text: 'At risk',
-    classes: 'border-[#FF8A4C]/35 bg-[#FF8A4C]/12 text-[#FF8A4C]',
+    classes: 'border-[#E8C1AC] bg-[#FCF0EA] text-[#9C3810]',
     Icon: AlertTriangle,
   },
   Critical: {
     text: 'Critical',
-    classes: 'border-[#FF5470]/35 bg-[#FF5470]/12 text-[#FF5470]',
+    classes: 'border-[#E7B6BC] bg-[#FBECEF] text-[#9F1D35]',
     Icon: AlertOctagon,
   },
   Blocked: {
     text: 'Blocked',
-    classes: 'border-[#FF5470]/45 bg-[#FF5470]/15 text-[#FF5470]',
+    classes: 'border-[#E7B6BC] bg-[#FBECEF] text-[#9F1D35]',
     Icon: Ban,
   },
 };
@@ -46,9 +46,9 @@ export function StatusChip({ level }: { level: StatusChipLevel }) {
   const { text, classes, Icon } = CHIP_STYLES[level];
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${classes}`}
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded border px-2 py-0.5 text-xs font-medium whitespace-nowrap ${classes}`}
     >
-      <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
       <span>{text}</span>
     </span>
   );

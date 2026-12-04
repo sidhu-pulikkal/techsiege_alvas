@@ -2,7 +2,7 @@
 
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
-import { MapContainer, Marker, Polyline, Popup, TileLayer } from 'react-leaflet';
+import { useEffect, useRef } from 'react';
 import {
   MarketPriceRecord,
   RiskLevel,
@@ -11,21 +11,22 @@ import {
 } from '@/lib/types';
 
 const RISK_COLORS: Record<RiskLevel, string> = {
-  Good: '#28D7C0',
-  Watch: '#F5B942',
-  'At risk': '#FF8A4C',
-  Critical: '#FF5470',
+  Good: '#1F7A54',
+  Watch: '#9A6700',
+  'At risk': '#C05621',
+  Critical: '#B91C1C',
 };
 
 function createTruckIcon(risk: RiskLevel, headingDeg: number) {
   const color = RISK_COLORS[risk];
+  const safeHeading = Number.isFinite(headingDeg) ? headingDeg : 0;
   return L.divIcon({
     className: 'chillguard-twin-truck',
-    iconSize: [34, 34],
-    iconAnchor: [17, 17],
-    html: `<div style="width:34px;height:34px;border-radius:9999px;background:${color};border:2.5px solid #FFFFFF;box-shadow:0 0 16px ${color}AA;display:flex;align-items:center;justify-content:center;">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" style="transform:rotate(${headingDeg}deg)">
-        <path d="M12 3l6 15-6-3-6 3 6-15z" fill="#080D18"/>
+    iconSize: [32, 32],
+    iconAnchor: [16, 16],
+    html: `<div style="width:32px;height:32px;border-radius:9999px;background:${color};border:2px solid #FFFFFF;box-shadow:0 1px 4px rgba(27,35,38,0.28);display:flex;align-items:center;justify-content:center;">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" style="transform:rotate(${safeHeading}deg)">
+        <path d="M12 3l6 15-6-3-6 3 6-15z" fill="#FFFFFF"/>
       </svg>
     </div>`,
   });
@@ -36,17 +37,30 @@ function createEndpointIcon(color: string, letter: string) {
     className: 'chillguard-endpoint-pin',
     iconSize: [24, 24],
     iconAnchor: [12, 12],
-    html: `<div style="width:24px;height:24px;border-radius:9999px;background:#0B1322;border:2px solid ${color};color:${color};font-weight:700;font-size:11px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,0.6);">${letter}</div>`,
+    html: `<div style="width:24px;height:24px;border-radius:9999px;background:#FFFFFF;border:2px solid ${color};color:${color};font-weight:700;font-size:11px;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(27,35,38,0.2);">${letter}</div>`,
   });
 }
 
 function createMarketIcon() {
   return L.divIcon({
     className: 'chillguard-market-pin',
-    iconSize: [18, 18],
-    iconAnchor: [9, 9],
-    html: `<div style="width:16px;height:16px;border-radius:4px;transform:rotate(45deg);background:#F5B942;border:2px solid #080D18;box-shadow:0 0 10px rgba(245,185,66,0.6);"></div>`,
+    iconSize: [16, 16],
+    iconAnchor: [8, 8],
+    html: `<div style="width:14px;height:14px;border-radius:3px;transform:rotate(45deg);background:#9A6700;border:2px solid #FFFFFF;box-shadow:0 1px 3px rgba(27,35,38,0.22);"></div>`,
   });
+}
+
+function createPopupElement(lines: { text: string; bold?: boolean; muted?: boolean }[]) {
+  const wrapper = document.createElement('div');
+  wrapper.className = 'space-y-0.5 text-xs text-[#1B2326]';
+  for (const line of lines) {
+    const row = document.createElement('div');
+    if (line.bold) row.className = 'font-semibold text-[#1B2326]';
+    if (line.muted) row.className = 'text-[11px] text-[#627075]';
+    row.textContent = line.text;
+    wrapper.appendChild(row);
+  }
+  return wrapper;
 }
 
 export default function TwinMapInner({
@@ -60,112 +74,149 @@ export default function TwinMapInner({
   trailCoordinates: [number, number][];
   alternativeMarkets: MarketPriceRecord[];
 }) {
-  const centerLat = (shipment.origin.lat + shipment.destination.lat) / 2;
-  const centerLon = (shipment.origin.lon + shipment.destination.lon) / 2;
-  const color = RISK_COLORS[snapshot.riskLevel];
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const layerGroupRef = useRef<L.LayerGroup | null>(null);
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+
+    const mapNode = document.createElement('div');
+    mapNode.className = 'cg-map-surface h-[400px] w-full rounded-md';
+    host.appendChild(mapNode);
+
+    const centerLat = (shipment.origin.lat + shipment.destination.lat) / 2;
+    const centerLon = (shipment.origin.lon + shipment.destination.lon) / 2;
+
+    const map = L.map(mapNode, {
+      center: [centerLat, centerLon],
+      zoom: 7,
+      scrollWheelZoom: true,
+    });
+
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution:
+        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    }).addTo(map);
+
+    const group = L.layerGroup().addTo(map);
+    mapRef.current = map;
+    layerGroupRef.current = group;
+
+    return () => {
+      group.clearLayers();
+      map.remove();
+      mapNode.remove();
+      mapRef.current = null;
+      layerGroupRef.current = null;
+    };
+    // Initial view coordinates are reset when shipment.id changes below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const centerLat = (shipment.origin.lat + shipment.destination.lat) / 2;
+    const centerLon = (shipment.origin.lon + shipment.destination.lon) / 2;
+    map.setView([centerLat, centerLon], 7);
+  }, [
+    shipment.id,
+    shipment.origin.lat,
+    shipment.origin.lon,
+    shipment.destination.lat,
+    shipment.destination.lon,
+  ]);
+
+  useEffect(() => {
+    const group = layerGroupRef.current;
+    if (!group) return;
+    group.clearLayers();
+
+    const color = RISK_COLORS[snapshot.riskLevel];
+
+    L.polyline(shipment.route.coordinates, {
+      color: '#3E667D',
+      weight: 3,
+      opacity: 0.5,
+      dashArray: shipment.route.source === 'FALLBACK' ? '6 6' : undefined,
+    }).addTo(group);
+
+    if (trailCoordinates.length > 1) {
+      L.polyline(trailCoordinates, {
+        color,
+        weight: 4,
+        opacity: 0.92,
+      }).addTo(group);
+    }
+
+    const originMarker = L.marker([shipment.origin.lat, shipment.origin.lon], {
+      icon: createEndpointIcon('#3E667D', 'O'),
+    });
+    originMarker.bindPopup(
+      createPopupElement([
+        {
+          text: `Origin: ${shipment.origin.name}, ${shipment.origin.state}`,
+          bold: true,
+        },
+      ])
+    );
+    originMarker.addTo(group);
+
+    const destMarker = L.marker(
+      [shipment.destination.lat, shipment.destination.lon],
+      {
+        icon: createEndpointIcon('#1F5C66', 'D'),
+      }
+    );
+    destMarker.bindPopup(
+      createPopupElement([
+        {
+          text: `Destination: ${shipment.destination.name}, ${shipment.destination.state}`,
+          bold: true,
+        },
+      ])
+    );
+    destMarker.addTo(group);
+
+    for (const m of alternativeMarkets) {
+      if (typeof m.lat !== 'number' || typeof m.lon !== 'number') continue;
+      const marketMarker = L.marker([m.lat, m.lon], {
+        icon: createMarketIcon(),
+      });
+      marketMarker.bindPopup(
+        createPopupElement([
+          { text: m.market, bold: true },
+          { text: `Modal price: ₹${m.modalPricePerKg}/kg` },
+          { text: `Arrival: ${m.arrivalDate} (${m.scope})`, muted: true },
+        ])
+      );
+      marketMarker.addTo(group);
+    }
+
+    const truckMarker = L.marker([snapshot.position.lat, snapshot.position.lon], {
+      icon: createTruckIcon(snapshot.riskLevel, snapshot.position.headingDeg),
+    });
+    truckMarker.bindPopup(
+      createPopupElement([
+        { text: `${shipment.id} (SIMULATED GPS)`, bold: true },
+        {
+          text: `Temp: ${snapshot.latestTemp?.toFixed(1) ?? 'N/A'}°C | QI: ${snapshot.qualityIndex.toFixed(1)}`,
+        },
+        {
+          text: `${snapshot.position.distanceCoveredKm} km covered | ${snapshot.position.distanceRemainingKm} km left`,
+          muted: true,
+        },
+      ])
+    );
+    truckMarker.addTo(group);
+  }, [shipment, snapshot, trailCoordinates, alternativeMarkets]);
 
   return (
-    <MapContainer
-      key={shipment.id}
-      center={[centerLat, centerLon]}
-      zoom={7}
-      className="cg-dark-map h-[340px] w-full rounded-xl bg-[#080D18]"
-      scrollWheelZoom={true}
-    >
-      <TileLayer
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-        url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-      />
-
-      {/* Planned road route */}
-      <Polyline
-        positions={shipment.route.coordinates}
-        pathOptions={{
-          color: '#4D9CFF',
-          weight: 3,
-          opacity: 0.45,
-          dashArray: shipment.route.source === 'FALLBACK' ? '6 6' : undefined,
-        }}
-      />
-
-      {/* Completed simulated trail */}
-      {trailCoordinates.length > 1 && (
-        <Polyline
-          positions={trailCoordinates}
-          pathOptions={{
-            color,
-            weight: 4,
-            opacity: 0.95,
-          }}
-        />
-      )}
-
-      {/* Origin & Destination */}
-      <Marker
-        position={[shipment.origin.lat, shipment.origin.lon]}
-        icon={createEndpointIcon('#4D9CFF', 'O')}
-      >
-        <Popup>
-          <div className="text-xs text-[#080D18]">
-            <strong>Origin:</strong> {shipment.origin.name}, {shipment.origin.state}
-          </div>
-        </Popup>
-      </Marker>
-
-      <Marker
-        position={[shipment.destination.lat, shipment.destination.lon]}
-        icon={createEndpointIcon('#28D7C0', 'D')}
-      >
-        <Popup>
-          <div className="text-xs text-[#080D18]">
-            <strong>Destination:</strong> {shipment.destination.name},{' '}
-            {shipment.destination.state}
-          </div>
-        </Popup>
-      </Marker>
-
-      {/* Top alternative mandi markets */}
-      {alternativeMarkets
-        .filter((m) => typeof m.lat === 'number' && typeof m.lon === 'number')
-        .map((m) => (
-          <Marker
-            key={`${m.market}-${m.district}`}
-            position={[m.lat!, m.lon!]}
-            icon={createMarketIcon()}
-          >
-            <Popup>
-              <div className="space-y-0.5 text-xs text-[#080D18]">
-                <div className="font-bold">{m.market}</div>
-                <div>
-                  Modal: <strong>₹{m.modalPricePerKg}/kg</strong>
-                </div>
-                <div className="text-[10px] text-slate-600">
-                  Arrival: {m.arrivalDate} ({m.scope})
-                </div>
-              </div>
-            </Popup>
-          </Marker>
-        ))}
-
-      {/* Moving simulated truck */}
-      <Marker
-        position={[snapshot.position.lat, snapshot.position.lon]}
-        icon={createTruckIcon(snapshot.riskLevel, snapshot.position.headingDeg)}
-      >
-        <Popup>
-          <div className="space-y-1 text-xs text-[#080D18]">
-            <div className="font-bold">{shipment.id} (SIMULATED GPS)</div>
-            <div>
-              Temp: {snapshot.latestTemp?.toFixed(1) ?? 'N/A'}°C • QI:{' '}
-              {snapshot.qualityIndex.toFixed(1)}
-            </div>
-            <div>
-              {snapshot.position.distanceCoveredKm} km covered •{' '}
-              {snapshot.position.distanceRemainingKm} km left
-            </div>
-          </div>
-        </Popup>
-      </Marker>
-    </MapContainer>
+    <div
+      ref={hostRef}
+      className="h-[400px] w-full overflow-hidden rounded-md border border-[#DDE4E5] bg-[#EDF1F1]"
+    />
   );
 }

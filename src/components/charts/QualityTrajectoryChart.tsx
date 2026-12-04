@@ -15,8 +15,8 @@ const QualityTrajectoryChartInner = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="flex h-[290px] w-full animate-pulse items-center justify-center rounded-xl border border-white/[0.06] bg-[#0C1729] text-xs text-[#8FA3BF]">
-        Loading quality trajectory &amp; uncertainty cone...
+      <div className="flex h-[290px] w-full items-center justify-center rounded-md border border-[#DDE4E5] bg-[#F5F7F7] text-xs text-[#627075]">
+        Loading quality trajectory chart...
       </div>
     ),
   }

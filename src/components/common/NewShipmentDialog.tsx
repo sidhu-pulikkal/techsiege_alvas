@@ -124,15 +124,15 @@ export function NewShipmentDialog({ open, onClose }: NewShipmentDialogProps) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="new-shipment-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[1100] flex items-center justify-center bg-[#1B2326]/45 p-4"
     >
-      <div className="w-full max-w-lg rounded-2xl border border-white/[0.1] bg-[#0B1322] shadow-2xl">
-        <div className="flex items-center justify-between border-b border-white/[0.06] px-5 py-4">
+      <div className="w-full max-w-lg overflow-hidden rounded-lg border border-[#DDE4E5] bg-white shadow-xl">
+        <div className="flex items-center justify-between border-b border-[#DDE4E5] bg-[#F5F7F7] px-5 py-3.5">
           <div className="flex items-center gap-2">
-            <Plus className="h-4 w-4 text-[#28D7C0]" aria-hidden="true" />
+            <Plus className="h-4 w-4 text-[#1F5C66]" strokeWidth={1.75} aria-hidden="true" />
             <h2
               id="new-shipment-title"
-              className="text-sm font-semibold text-[#E6EEF8]"
+              className="text-sm font-semibold text-[#1B2326]"
             >
               Register New Perishable Shipment
             </h2>
@@ -141,9 +141,9 @@ export function NewShipmentDialog({ open, onClose }: NewShipmentDialogProps) {
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="rounded-lg p-1 text-[#8FA3BF] hover:bg-[#111C30] hover:text-[#E6EEF8]"
+            className="rounded-md p-1.5 text-[#627075] transition-colors hover:bg-[#E7EDED] hover:text-[#1B2326] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F5C66]"
           >
-            <X className="h-4 w-4" aria-hidden="true" />
+            <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
           </button>
         </div>
 
@@ -152,7 +152,7 @@ export function NewShipmentDialog({ open, onClose }: NewShipmentDialogProps) {
             <div>
               <label
                 htmlFor="ns-commodity"
-                className="mb-1 block font-medium text-[#8FA3BF]"
+                className="mb-1 block font-medium text-[#4B585C]"
               >
                 Commodity
               </label>
@@ -160,7 +160,7 @@ export function NewShipmentDialog({ open, onClose }: NewShipmentDialogProps) {
                 id="ns-commodity"
                 value={commodityId}
                 onChange={(e) => setCommodityId(e.target.value as CommodityId)}
-                className="w-full rounded-lg border border-white/[0.1] bg-[#111C30] px-3 py-2 text-[#E6EEF8] focus:border-[#28D7C0] focus:outline-none"
+                className="h-9 w-full rounded-md border border-[#CBD5D7] bg-white px-2.5 text-[#1B2326] focus:border-[#1F5C66] focus:outline-none focus:ring-2 focus:ring-[#1F5C66]/20"
               >
                 {COMMODITY_LIST.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -173,7 +173,7 @@ export function NewShipmentDialog({ open, onClose }: NewShipmentDialogProps) {
             <div>
               <label
                 htmlFor="ns-variety"
-                className="mb-1 block font-medium text-[#8FA3BF]"
+                className="mb-1 block font-medium text-[#4B585C]"
               >
                 Variety
               </label>
@@ -183,14 +183,14 @@ export function NewShipmentDialog({ open, onClose }: NewShipmentDialogProps) {
                 value={variety}
                 onChange={(e) => setVariety(e.target.value)}
                 required
-                className="w-full rounded-lg border border-white/[0.1] bg-[#111C30] px-3 py-2 text-[#E6EEF8] focus:border-[#28D7C0] focus:outline-none"
+                className="h-9 w-full rounded-md border border-[#CBD5D7] bg-white px-3 text-[#1B2326] focus:border-[#1F5C66] focus:outline-none focus:ring-2 focus:ring-[#1F5C66]/20"
               />
             </div>
 
             <div>
               <label
                 htmlFor="ns-qty"
-                className="mb-1 block font-medium text-[#8FA3BF]"
+                className="mb-1 block font-medium text-[#4B585C]"
               >
                 Quantity (kg)
               </label>
@@ -202,14 +202,14 @@ export function NewShipmentDialog({ open, onClose }: NewShipmentDialogProps) {
                 value={quantityKg}
                 onChange={(e) => setQuantityKg(Number(e.target.value))}
                 required
-                className="w-full rounded-lg border border-white/[0.1] bg-[#111C30] px-3 py-2 text-[#E6EEF8] focus:border-[#28D7C0] focus:outline-none"
+                className="tabular-nums h-9 w-full rounded-md border border-[#CBD5D7] bg-white px-3 text-[#1B2326] focus:border-[#1F5C66] focus:outline-none focus:ring-2 focus:ring-[#1F5C66]/20"
               />
             </div>
 
             <div>
               <label
                 htmlFor="ns-quality"
-                className="mb-1 block font-medium text-[#8FA3BF]"
+                className="mb-1 block font-medium text-[#4B585C]"
               >
                 Initial Quality (0–100)
               </label>
@@ -221,14 +221,14 @@ export function NewShipmentDialog({ open, onClose }: NewShipmentDialogProps) {
                 value={initialQuality}
                 onChange={(e) => setInitialQuality(Number(e.target.value))}
                 required
-                className="w-full rounded-lg border border-white/[0.1] bg-[#111C30] px-3 py-2 text-[#E6EEF8] focus:border-[#28D7C0] focus:outline-none"
+                className="tabular-nums h-9 w-full rounded-md border border-[#CBD5D7] bg-white px-3 text-[#1B2326] focus:border-[#1F5C66] focus:outline-none focus:ring-2 focus:ring-[#1F5C66]/20"
               />
             </div>
 
             <div>
               <label
                 htmlFor="ns-origin"
-                className="mb-1 block font-medium text-[#8FA3BF]"
+                className="mb-1 block font-medium text-[#4B585C]"
               >
                 Origin City / Mandi (India)
               </label>
@@ -239,14 +239,14 @@ export function NewShipmentDialog({ open, onClose }: NewShipmentDialogProps) {
                 onChange={(e) => setOriginPlace(e.target.value)}
                 placeholder="e.g. Bengaluru, Kolar, Nashik"
                 required
-                className="w-full rounded-lg border border-white/[0.1] bg-[#111C30] px-3 py-2 text-[#E6EEF8] focus:border-[#28D7C0] focus:outline-none"
+                className="h-9 w-full rounded-md border border-[#CBD5D7] bg-white px-3 text-[#1B2326] placeholder:text-[#8E9BA0] focus:border-[#1F5C66] focus:outline-none focus:ring-2 focus:ring-[#1F5C66]/20"
               />
             </div>
 
             <div>
               <label
                 htmlFor="ns-dest"
-                className="mb-1 block font-medium text-[#8FA3BF]"
+                className="mb-1 block font-medium text-[#4B585C]"
               >
                 Destination Market (India)
               </label>
@@ -257,14 +257,14 @@ export function NewShipmentDialog({ open, onClose }: NewShipmentDialogProps) {
                 onChange={(e) => setDestPlace(e.target.value)}
                 placeholder="e.g. Chennai, Mumbai, Pune"
                 required
-                className="w-full rounded-lg border border-white/[0.1] bg-[#111C30] px-3 py-2 text-[#E6EEF8] focus:border-[#28D7C0] focus:outline-none"
+                className="h-9 w-full rounded-md border border-[#CBD5D7] bg-white px-3 text-[#1B2326] placeholder:text-[#8E9BA0] focus:border-[#1F5C66] focus:outline-none focus:ring-2 focus:ring-[#1F5C66]/20"
               />
             </div>
 
             <div className="sm:col-span-2">
               <label
                 htmlFor="ns-harvest"
-                className="mb-1 block font-medium text-[#8FA3BF]"
+                className="mb-1 block font-medium text-[#4B585C]"
               >
                 Harvest Date
               </label>
@@ -274,12 +274,12 @@ export function NewShipmentDialog({ open, onClose }: NewShipmentDialogProps) {
                 value={harvestDate}
                 onChange={(e) => setHarvestDate(e.target.value)}
                 required
-                className="w-full rounded-lg border border-white/[0.1] bg-[#111C30] px-3 py-2 text-[#E6EEF8] focus:border-[#28D7C0] focus:outline-none"
+                className="tabular-nums h-9 w-full rounded-md border border-[#CBD5D7] bg-white px-3 text-[#1B2326] focus:border-[#1F5C66] focus:outline-none focus:ring-2 focus:ring-[#1F5C66]/20"
               />
             </div>
           </div>
 
-          <div className="flex items-center justify-between rounded-lg border border-white/[0.06] bg-[#111C30] px-3 py-2 text-[11px] text-[#8FA3BF]">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#DDE4E5] bg-[#F5F7F7] px-3 py-2 text-[11px] text-[#627075]">
             <span>
               Places geocode via OpenWeatherMap (or built-in fallback hubs if
               key is empty); routes query OSRM.
@@ -288,7 +288,7 @@ export function NewShipmentDialog({ open, onClose }: NewShipmentDialogProps) {
           </div>
 
           {errorMsg && (
-            <div className="rounded-lg border border-[#FF5470]/40 bg-[#FF5470]/15 px-3 py-2 text-[#FF5470]">
+            <div className="rounded-md border border-[#E8BDC5] bg-[#FBECEF] px-3 py-2 text-[#9F1D35]">
               {errorMsg}
             </div>
           )}
@@ -297,17 +297,17 @@ export function NewShipmentDialog({ open, onClose }: NewShipmentDialogProps) {
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-white/10 px-4 py-2 font-medium text-[#8FA3BF] hover:text-[#E6EEF8]"
+              className="h-9 rounded-md border border-[#DDE4E5] bg-white px-4 font-medium text-[#1B2326] transition-colors hover:bg-[#F5F7F7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F5C66]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#28D7C0] px-4 py-2 font-semibold text-[#080D18] transition hover:bg-[#28D7C0]/90 disabled:opacity-60"
+              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#1F5C66] px-4 font-medium text-white transition-colors hover:bg-[#153F46] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F5C66] disabled:opacity-55"
             >
               {submitting && (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} aria-hidden="true" />
               )}
               <span>{submitting ? 'Geocoding & Creating...' : 'Create Shipment'}</span>
             </button>

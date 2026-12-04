@@ -13,8 +13,8 @@ export interface TwinMapProps {
 const TwinMapInner = dynamic(() => import('./TwinMapInner'), {
   ssr: false,
   loading: () => (
-    <div className="flex h-[340px] w-full animate-pulse items-center justify-center rounded-xl border border-white/[0.06] bg-[#0C1729] text-xs text-[#8FA3BF]">
-      Loading CARTO dark shipment route map...
+    <div className="flex h-[400px] w-full items-center justify-center rounded-md border border-[#DDE4E5] bg-[#F5F7F7] text-xs text-[#627075]">
+      Loading shipment corridor map...
     </div>
   ),
 });

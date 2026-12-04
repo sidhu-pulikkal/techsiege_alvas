@@ -2,83 +2,125 @@
 
 @theme inline {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --color-midnight: #080D18;
-  --color-surface: #111C30;
-  --color-surface-elevated: #16243E;
-  --color-teal-accent: #28D7C0;
-  --color-intel-blue: #4D9CFF;
-  --color-watch: #F5B942;
-  --color-at-risk: #FF8A4C;
-  --color-critical: #FF5470;
-  --color-text-primary: #E6EEF8;
-  --color-text-muted: #8FA3BF;
 }
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
+  --cg-teal: #1F5C66;
+  --cg-teal-dark: #153F46;
+  --cg-bg: #F5F7F7;
+  --cg-surface: #FFFFFF;
+  --cg-surface-muted: #EEF2F2;
+  --cg-text: #1B2326;
+  --cg-text-muted: #627075;
+  --cg-border: #DDE4E5;
+  --cg-steel: #3E667D;
 }
 
+html,
 body {
-  background-color: #080D18;
-  color: #E6EEF8;
+  background-color: var(--cg-bg);
+  color: var(--cg-text);
   font-family: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
-.cg-card {
-  background-color: #111C30;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 0.75rem;
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
-.cg-card-elevated {
-  background-color: #16243E;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 0.75rem;
+@layer base {
+  input[type='checkbox'] {
+    appearance: none;
+    -webkit-appearance: none;
+    position: relative;
+    background-color: #ffffff;
+    border: 1.5px solid #8e9ba0;
+    border-radius: 4px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  input[type='checkbox']:checked {
+    background-color: #1f5c66;
+    border-color: #1f5c66;
+  }
+
+  input[type='checkbox']:checked::after {
+    content: '';
+    position: absolute;
+    left: 4.5px;
+    top: 1.5px;
+    width: 4.5px;
+    height: 8.5px;
+    border: solid #ffffff;
+    border-width: 0 1.75px 1.75px 0;
+    transform: rotate(45deg);
+  }
+
+  input[type='checkbox']:focus-visible {
+    outline: 2px solid #1f5c66;
+    outline-offset: 2px;
+  }
 }
 
-.cg-glow-teal {
-  text-shadow: 0 0 18px rgba(40, 215, 192, 0.35);
+.cg-map-surface {
+  position: relative;
+  z-index: 0;
+  isolation: isolate;
 }
 
-.cg-glow-blue {
-  text-shadow: 0 0 18px rgba(77, 156, 255, 0.35);
+/* Primary restrained panel surface */
+.cg-panel {
+  background-color: var(--cg-surface);
+  border: 1px solid var(--cg-border);
+  border-radius: 8px;
 }
 
-.cg-glow-critical {
-  text-shadow: 0 0 18px rgba(255, 84, 112, 0.35);
+.cg-panel-muted {
+  background-color: var(--cg-surface-muted);
+  border: 1px solid var(--cg-border);
+  border-radius: 8px;
 }
 
-/* Custom sleek dark scrollbar */
+/* Clean restrained scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #080D18;
+  background: #EDF1F1;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(143, 163, 191, 0.25);
-  border-radius: 9999px;
+  background: #C4D0D2;
+  border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(40, 215, 192, 0.45);
+  background: #8FA0A4;
 }
 
-/* Dark theme styling for OpenStreetMap tiles inside Leaflet */
-.cg-dark-map .leaflet-tile-pane {
-  filter: invert(92%) hue-rotate(180deg) brightness(0.92) contrast(0.9) saturate(0.75);
+/* Leaflet light map attribution */
+.cg-map-surface .leaflet-control-attribution {
+  background: rgba(255, 255, 255, 0.9) !important;
+  color: #627075 !important;
+  font-size: 10px !important;
 }
 
-.cg-dark-map .leaflet-control-attribution {
-  background: rgba(8, 13, 24, 0.78) !important;
-  color: #8fa3bf !important;
+.cg-map-surface .leaflet-control-attribution a {
+  color: #1F5C66 !important;
 }
 
-.cg-dark-map .leaflet-control-attribution a {
-  color: #4d9cff !important;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 @media print {
@@ -86,16 +128,16 @@ body {
     display: none !important;
   }
 
-  body {
-    background: #ffffff !important;
-    color: #0b1220 !important;
+  body,
+  html {
+    background: #FFFFFF !important;
+    color: #1B2326 !important;
   }
 
-  .cg-card,
-  .cg-card-elevated {
-    background: #ffffff !important;
-    border: 1px solid #cbd5e1 !important;
-    color: #0b1220 !important;
+  .cg-panel,
+  .cg-panel-muted {
+    background: #FFFFFF !important;
+    border: 1px solid #CBD5D8 !important;
     box-shadow: none !important;
   }
 

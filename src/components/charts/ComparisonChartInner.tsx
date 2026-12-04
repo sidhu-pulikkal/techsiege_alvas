@@ -17,7 +17,6 @@ export default function ComparisonChartInner({
   series: ComparisonSeriesInput[];
   height?: string;
 }) {
-  // Collect sorted unique timestamps across all overlaid scenarios
   const timestampSet = new Set<string>();
   for (const s of series) {
     for (const pt of s.points) {
@@ -39,7 +38,7 @@ export default function ComparisonChartInner({
       showSymbol: false,
       data: sortedTimes.map((t) => map.get(t) ?? null),
       lineStyle: {
-        width: 2.5,
+        width: 2.2,
         color: s.color,
         type: s.dashed ? 'dashed' : 'solid',
       },
@@ -47,26 +46,25 @@ export default function ComparisonChartInner({
     };
   });
 
-  // Add subtle reference band lines on the first series
   if (echartsSeries.length > 0) {
     (echartsSeries[0] as Record<string, unknown>).markLine = {
       symbol: 'none',
-      label: { color: '#8FA3BF', fontSize: 10, position: 'insideEndTop' },
+      label: { color: '#627075', fontSize: 10, position: 'insideEndTop' },
       data: [
         {
           yAxis: 70,
           name: 'Good (70)',
-          lineStyle: { color: '#28D7C0', type: 'dotted' },
+          lineStyle: { color: '#1F5C66', type: 'dotted' },
         },
         {
           yAxis: 50,
           name: 'Watch (50)',
-          lineStyle: { color: '#F5B942', type: 'dotted' },
+          lineStyle: { color: '#9A6700', type: 'dotted' },
         },
         {
           yAxis: 30,
           name: 'At risk (30)',
-          lineStyle: { color: '#FF8A4C', type: 'dotted' },
+          lineStyle: { color: '#B45309', type: 'dotted' },
         },
       ],
     };
@@ -76,34 +74,35 @@ export default function ComparisonChartInner({
     backgroundColor: 'transparent',
     tooltip: {
       trigger: 'axis',
-      backgroundColor: '#0B1322',
-      borderColor: 'rgba(255,255,255,0.12)',
-      textStyle: { color: '#E6EEF8', fontSize: 12 },
+      backgroundColor: '#FFFFFF',
+      borderColor: '#DDE4E5',
+      borderWidth: 1,
+      textStyle: { color: '#1B2326', fontSize: 12 },
     },
     legend: {
       top: 0,
       left: 0,
       type: 'scroll',
       itemGap: 12,
-      textStyle: { color: '#8FA3BF', fontSize: 11 },
-      pageIconColor: '#28D7C0',
-      pageTextStyle: { color: '#8FA3BF' },
+      textStyle: { color: '#627075', fontSize: 11 },
+      pageIconColor: '#1F5C66',
+      pageTextStyle: { color: '#627075' },
     },
-    grid: { top: 54, right: 20, bottom: 28, left: 48 },
+    grid: { top: 52, right: 20, bottom: 28, left: 48 },
     xAxis: {
       type: 'category',
       data: labels,
-      axisLabel: { color: '#8FA3BF', fontSize: 10 },
-      axisLine: { lineStyle: { color: 'rgba(255,255,255,0.12)' } },
+      axisLabel: { color: '#627075', fontSize: 10 },
+      axisLine: { lineStyle: { color: '#DDE4E5' } },
     },
     yAxis: {
       type: 'value',
       min: 0,
       max: 100,
       name: 'QI',
-      nameTextStyle: { color: '#8FA3BF', fontSize: 11 },
-      axisLabel: { color: '#8FA3BF', fontSize: 10 },
-      splitLine: { lineStyle: { color: 'rgba(255,255,255,0.06)' } },
+      nameTextStyle: { color: '#627075', fontSize: 11 },
+      axisLabel: { color: '#627075', fontSize: 10 },
+      splitLine: { lineStyle: { color: '#EDF1F1' } },
     },
     series: echartsSeries,
   };

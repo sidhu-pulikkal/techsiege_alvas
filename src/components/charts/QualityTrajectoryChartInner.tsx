@@ -28,7 +28,6 @@ export default function QualityTrajectoryChartInner({
     ...futurePoints.map(() => null),
   ];
 
-  // Connect forecast smoothly from the final simulated point
   const prefixNulls = Array.from(
     { length: Math.max(0, pastLength - 1) },
     () => null
@@ -40,7 +39,6 @@ export default function QualityTrajectoryChartInner({
     ...futurePoints.map((p) => p.p50),
   ];
 
-  // Stacked area trick for P10..P90 uncertainty band
   const p10Base = [
     ...prefixNulls,
     lastPastQi,
@@ -60,33 +58,34 @@ export default function QualityTrajectoryChartInner({
     backgroundColor: 'transparent',
     tooltip: {
       trigger: 'axis',
-      backgroundColor: '#0B1322',
-      borderColor: 'rgba(255,255,255,0.12)',
-      textStyle: { color: '#E6EEF8', fontSize: 12 },
+      backgroundColor: '#FFFFFF',
+      borderColor: '#DDE4E5',
+      borderWidth: 1,
+      textStyle: { color: '#1B2326', fontSize: 12 },
     },
     legend: {
       top: 0,
       left: 0,
       type: 'scroll',
       itemGap: 12,
-      textStyle: { color: '#8FA3BF', fontSize: 11 },
+      textStyle: { color: '#627075', fontSize: 11 },
       data: ['Observed Sim QI', 'P50 Forecast (Model Estimate)'],
     },
-    grid: { top: 54, right: 20, bottom: 28, left: 48 },
+    grid: { top: 52, right: 20, bottom: 28, left: 48 },
     xAxis: {
       type: 'category',
       data: allTimes,
-      axisLabel: { color: '#8FA3BF', fontSize: 10 },
-      axisLine: { lineStyle: { color: 'rgba(255,255,255,0.12)' } },
+      axisLabel: { color: '#627075', fontSize: 10 },
+      axisLine: { lineStyle: { color: '#DDE4E5' } },
     },
     yAxis: {
       type: 'value',
       min: 0,
       max: 100,
       name: 'QI',
-      nameTextStyle: { color: '#8FA3BF', fontSize: 11 },
-      axisLabel: { color: '#8FA3BF', fontSize: 10 },
-      splitLine: { lineStyle: { color: 'rgba(255,255,255,0.06)' } },
+      nameTextStyle: { color: '#627075', fontSize: 11 },
+      axisLabel: { color: '#627075', fontSize: 10 },
+      splitLine: { lineStyle: { color: '#EDF1F1' } },
     },
     series: [
       {
@@ -105,7 +104,7 @@ export default function QualityTrajectoryChartInner({
         stack: 'qi-band',
         symbol: 'none',
         lineStyle: { opacity: 0 },
-        areaStyle: { color: 'rgba(77, 156, 255, 0.22)' },
+        areaStyle: { color: 'rgba(62, 102, 125, 0.16)' },
         tooltip: { show: false },
       },
       {
@@ -114,31 +113,31 @@ export default function QualityTrajectoryChartInner({
         data: historicalSeries,
         smooth: true,
         showSymbol: false,
-        lineStyle: { width: 2.5, color: '#28D7C0' },
-        itemStyle: { color: '#28D7C0' },
+        lineStyle: { width: 2.2, color: '#1F5C66' },
+        itemStyle: { color: '#1F5C66' },
         markLine: {
           symbol: 'none',
-          label: { color: '#8FA3BF', fontSize: 10, position: 'insideEndTop' },
+          label: { color: '#627075', fontSize: 10, position: 'insideEndTop' },
           data: [
             {
               yAxis: 70,
               name: 'Good (70)',
-              lineStyle: { color: '#28D7C0', type: 'dotted' },
+              lineStyle: { color: '#1F5C66', type: 'dotted' },
             },
             {
               yAxis: 50,
               name: 'Watch (50)',
-              lineStyle: { color: '#F5B942', type: 'dotted' },
+              lineStyle: { color: '#9A6700', type: 'dotted' },
             },
             {
               yAxis: 30,
               name: 'At risk (30)',
-              lineStyle: { color: '#FF8A4C', type: 'dotted' },
+              lineStyle: { color: '#B45309', type: 'dotted' },
             },
             {
               yAxis: lossThresholdQi,
-              name: `Loss threshold (c≥0.90)`,
-              lineStyle: { color: '#FF5470', type: 'dashed' },
+              name: 'Loss threshold (c>=0.90)',
+              lineStyle: { color: '#B91C1C', type: 'dashed' },
             },
           ],
         },
@@ -149,8 +148,8 @@ export default function QualityTrajectoryChartInner({
         data: p50Series,
         smooth: true,
         showSymbol: false,
-        lineStyle: { width: 2.5, type: 'dashed', color: '#4D9CFF' },
-        itemStyle: { color: '#4D9CFF' },
+        lineStyle: { width: 2.2, type: 'dashed', color: '#3E667D' },
+        itemStyle: { color: '#3E667D' },
       },
     ],
   };

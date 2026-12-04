@@ -161,14 +161,14 @@ export function SocialImpactScreen() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-xl font-semibold tracking-tight text-[#E6EEF8]">
+            <h1 className="text-xl font-semibold tracking-tight text-[#1B2326]">
               Social Impact &amp; Food Rescue — {shipment.id}
             </h1>
             <SourceBadge source="ESTIMATED" detail="Simulated potential only" />
           </div>
-          <p className="mt-1 text-sm text-[#8FA3BF]">
+          <p className="mt-1 text-sm text-[#627075]">
             Capacity-constrained max-min fair allocation across nearby{' '}
-            <strong className="text-[#F5B942]">SAMPLE — unverified</strong>{' '}
+            <strong className="font-semibold text-[#9A6700]">SAMPLE — unverified</strong>{' '}
             rescue partners. Impact figures reflect simulated potential only.
           </p>
         </div>
@@ -177,17 +177,17 @@ export function SocialImpactScreen() {
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.12] bg-[#111C30] px-3 py-2 text-xs font-medium text-[#E6EEF8] transition hover:border-[#4D9CFF]/50"
+            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-[#DDE4E5] bg-white px-3 text-xs font-medium text-[#1B2326] transition-colors hover:bg-[#F5F7F7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F5C66]"
           >
-            <Printer className="h-3.5 w-3.5 text-[#4D9CFF]" aria-hidden="true" />
+            <Printer className="h-3.5 w-3.5 text-[#3E667D]" strokeWidth={1.75} aria-hidden="true" />
             <span>Print Report</span>
           </button>
           <button
             type="button"
             onClick={handleDownloadJson}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#28D7C0] px-3.5 py-2 text-xs font-semibold text-[#080D18] transition hover:bg-[#28D7C0]/90"
+            className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#1F5C66] px-3.5 text-xs font-medium text-white transition-colors hover:bg-[#153F46] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F5C66]"
           >
-            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+            <Download className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
             <span>Download JSON</span>
           </button>
         </div>
@@ -195,102 +195,103 @@ export function SocialImpactScreen() {
 
       {/* Measured vs Simulated Potential Impact Panel */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <div className="cg-card border-[#F5B942]/30 p-5">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-[#E6EEF8]">
+        <div className="rounded-md border border-[#E6D4A6] bg-[#FDF9EE] p-5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-[#1B2326]">
               Measured Real-World Impact
             </h2>
-            <span className="rounded border border-white/15 bg-white/[0.05] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#8FA3BF]">
+            <span className="rounded border border-[#DDE4E5] bg-white px-2 py-0.5 text-[10px] font-semibold uppercase text-[#4B585C]">
               Measured
             </span>
           </div>
-          <div className="mt-3 text-2xl font-bold text-[#F5B942]">
+          <div className="mt-3 text-2xl font-semibold text-[#9A6700]">
             {impact.measured.status}
           </div>
-          <p className="mt-2 text-xs leading-relaxed text-[#8FA3BF]">
+          <p className="mt-2 text-xs leading-relaxed text-[#6E4900]">
             {impact.measured.explanation}
           </p>
           {latestAudit && (
-            <div className="mt-3 rounded-lg border border-[#28D7C0]/30 bg-[#28D7C0]/10 p-2.5 text-[11px] text-[#E6EEF8]">
+            <div className="mt-3 rounded-md border border-[#B6DFCD] bg-[#E8F5EE] p-2.5 text-[11px] text-[#175B3E]">
               Latest Operator Log: <strong>{latestAudit.chosenActionName}</strong>{' '}
               ({latestAudit.decisionStatus}) at{' '}
-              {formatISTClock(latestAudit.timestamp)}
+              <span className="tabular-nums font-mono">{formatISTClock(latestAudit.timestamp)}</span>
             </div>
           )}
         </div>
 
-        <div className="cg-card p-5 lg:col-span-2">
+        <div className="cg-panel p-5 lg:col-span-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <HeartHandshake
-                className="h-4 w-4 text-[#28D7C0]"
+                className="h-4 w-4 text-[#1F5C66]"
+                strokeWidth={1.75}
                 aria-hidden="true"
               />
-              <h2 className="text-sm font-semibold text-[#E6EEF8]">
+              <h2 className="text-sm font-semibold text-[#1B2326]">
                 Simulated Potential Impact (Model Estimate vs Baseline A)
               </h2>
             </div>
             <SourceBadge source="ESTIMATED" />
           </div>
 
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-lg border border-white/[0.06] bg-[#0C1729] p-3">
-              <div className="text-[11px] text-[#8FA3BF]">Loss Avoided (₹)</div>
-              <div className="mt-1 font-mono text-lg font-bold text-[#28D7C0]">
+          <div className="tabular-nums mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="rounded-md border border-[#DDE4E5] bg-[#F5F7F7] p-3">
+              <div className="text-[11px] text-[#627075]">Loss Avoided (₹)</div>
+              <div className="mt-1 font-mono text-lg font-semibold text-[#1F5C66]">
                 ₹{impact.simulatedPotential.lossInrAvoided.toLocaleString('en-IN')}
               </div>
             </div>
-            <div className="rounded-lg border border-white/[0.06] bg-[#0C1729] p-3">
-              <div className="text-[11px] text-[#8FA3BF]">Loss Avoided (kg)</div>
-              <div className="mt-1 font-mono text-lg font-bold text-[#E6EEF8]">
+            <div className="rounded-md border border-[#DDE4E5] bg-[#F5F7F7] p-3">
+              <div className="text-[11px] text-[#627075]">Loss Avoided (kg)</div>
+              <div className="mt-1 font-mono text-lg font-semibold text-[#1B2326]">
                 {impact.simulatedPotential.lossKgAvoided} kg
               </div>
             </div>
-            <div className="rounded-lg border border-white/[0.06] bg-[#0C1729] p-3">
-              <div className="text-[11px] text-[#8FA3BF]">Value Recovered</div>
-              <div className="mt-1 font-mono text-lg font-bold text-[#4D9CFF]">
+            <div className="rounded-md border border-[#DDE4E5] bg-[#F5F7F7] p-3">
+              <div className="text-[11px] text-[#627075]">Value Recovered</div>
+              <div className="mt-1 font-mono text-lg font-semibold text-[#3E667D]">
                 {impact.simulatedPotential.valueRecoveredInr >= 0 ? '+' : ''}₹
                 {impact.simulatedPotential.valueRecoveredInr.toLocaleString(
                   'en-IN'
                 )}
               </div>
             </div>
-            <div className="rounded-lg border border-white/[0.06] bg-[#0C1729] p-3">
-              <div className="text-[11px] text-[#8FA3BF]">Energy / Proxy</div>
-              <div className="mt-1 font-mono text-sm font-bold text-[#E6EEF8]">
+            <div className="rounded-md border border-[#DDE4E5] bg-[#F5F7F7] p-3">
+              <div className="text-[11px] text-[#627075]">Energy / Proxy</div>
+              <div className="mt-1 font-mono text-sm font-semibold text-[#1B2326]">
                 {impact.simulatedPotential.energyKwh} kWh
               </div>
-              <div className="text-[10px] text-[#8FA3BF]">
+              <div className="text-[10px] text-[#627075]">
                 {impact.simulatedPotential.emissionsProxyKgCo2e} kg CO2e proxy
               </div>
             </div>
 
-            <div className="rounded-lg border border-white/[0.06] bg-[#0C1729] p-3">
-              <div className="text-[11px] text-[#8FA3BF]">Decision Lead Time</div>
-              <div className="mt-1 font-mono text-base font-bold text-[#F5B942]">
+            <div className="rounded-md border border-[#DDE4E5] bg-[#F5F7F7] p-3">
+              <div className="text-[11px] text-[#627075]">Decision Lead Time</div>
+              <div className="mt-1 font-mono text-base font-semibold text-[#9A6700]">
                 {impact.simulatedPotential.decisionLeadTimeMinutes !== null
                   ? `${impact.simulatedPotential.decisionLeadTimeMinutes} min`
                   : 'N/A'}
               </div>
             </div>
-            <div className="rounded-lg border border-white/[0.06] bg-[#0C1729] p-3">
-              <div className="text-[11px] text-[#8FA3BF]">Rescued Eligible</div>
-              <div className="mt-1 font-mono text-base font-bold text-[#28D7C0]">
+            <div className="rounded-md border border-[#DDE4E5] bg-[#F5F7F7] p-3">
+              <div className="text-[11px] text-[#627075]">Rescued Eligible</div>
+              <div className="mt-1 font-mono text-base font-semibold text-[#1F5C66]">
                 {impact.simulatedPotential.rescuedKg} kg
               </div>
             </div>
-            <div className="rounded-lg border border-white/[0.06] bg-[#0C1729] p-3">
-              <div className="text-[11px] text-[#8FA3BF]">Partners Served</div>
-              <div className="mt-1 font-mono text-base font-bold text-[#E6EEF8]">
+            <div className="rounded-md border border-[#DDE4E5] bg-[#F5F7F7] p-3">
+              <div className="text-[11px] text-[#627075]">Partners Served</div>
+              <div className="mt-1 font-mono text-base font-semibold text-[#1B2326]">
                 {impact.simulatedPotential.partnersServed} /{' '}
                 {allocation.eligiblePartnerCount}
               </div>
             </div>
-            <div className="rounded-lg border border-white/[0.06] bg-[#0C1729] p-3">
-              <div className="text-[11px] text-[#8FA3BF]">
+            <div className="rounded-md border border-[#DDE4E5] bg-[#F5F7F7] p-3">
+              <div className="text-[11px] text-[#627075]">
                 Jain&apos;s Fairness Index
               </div>
-              <div className="mt-1 font-mono text-base font-bold text-[#4D9CFF]">
+              <div className="mt-1 font-mono text-base font-semibold text-[#3E667D]">
                 {impact.simulatedPotential.jainsFairnessIndex.toFixed(3)}
               </div>
             </div>
@@ -299,12 +300,16 @@ export function SocialImpactScreen() {
       </div>
 
       {/* Rescue Controls & Safety Step */}
-      <div className="cg-card no-print p-4">
+      <div className="cg-panel no-print p-4">
         <div className="grid grid-cols-1 gap-4 text-xs md:grid-cols-3">
           <div>
-            <div className="mb-1 flex justify-between text-[#8FA3BF]">
-              <label htmlFor="si-dist">Max Rescue Distance Limit</label>
-              <span className="font-mono text-[#E6EEF8]">{maxDistanceKm} km</span>
+            <div className="mb-1 flex justify-between text-[#4B585C]">
+              <label htmlFor="si-dist" className="font-medium">
+                Max Rescue Distance Limit
+              </label>
+              <span className="tabular-nums font-mono font-semibold text-[#1B2326]">
+                {maxDistanceKm} km
+              </span>
             </div>
             <input
               id="si-dist"
@@ -314,14 +319,16 @@ export function SocialImpactScreen() {
               step={1}
               value={maxDistanceKm}
               onChange={(e) => setMaxDistanceKm(Number(e.target.value))}
-              className="w-full accent-[#28D7C0]"
+              className="w-full accent-[#1F5C66]"
             />
           </div>
 
           <div>
-            <div className="mb-1 flex justify-between text-[#8FA3BF]">
-              <label htmlFor="si-frac">Rescue Allocation Fraction</label>
-              <span className="font-mono text-[#E6EEF8]">
+            <div className="mb-1 flex justify-between text-[#4B585C]">
+              <label htmlFor="si-frac" className="font-medium">
+                Rescue Allocation Fraction
+              </label>
+              <span className="tabular-nums font-mono font-semibold text-[#1B2326]">
                 {Math.round(scenarioParams.rescueFraction * 100)}% (
                 {allocation.requestedKg} kg)
               </span>
@@ -338,21 +345,21 @@ export function SocialImpactScreen() {
                   rescueFraction: Number(e.target.value) / 100,
                 })
               }
-              className="w-full accent-[#4D9CFF]"
+              className="w-full accent-[#1F5C66]"
             />
           </div>
 
           <div className="flex items-center">
-            <label className="inline-flex cursor-pointer items-center gap-2.5 rounded-xl border border-white/[0.08] bg-[#0C1729] px-3 py-2.5 text-xs text-[#E6EEF8]">
+            <label className="inline-flex cursor-pointer items-center gap-2.5 rounded-md border border-[#DDE4E5] bg-[#F5F7F7] px-3 py-2 text-xs text-[#1B2326]">
               <input
                 type="checkbox"
                 checked={scenarioParams.rescueSafetyInspected}
                 onChange={(e) =>
                   setScenarioParams({ rescueSafetyInspected: e.target.checked })
                 }
-                className="h-4 w-4 accent-[#28D7C0]"
+                className="h-4 w-4 accent-[#1F5C66]"
               />
-              <ShieldCheck className="h-4 w-4 shrink-0 text-[#28D7C0]" />
+              <ShieldCheck className="h-4 w-4 shrink-0 text-[#1F7A54]" strokeWidth={1.75} />
               <span>
                 Safety inspection by an authorised person completed
               </span>
@@ -361,16 +368,16 @@ export function SocialImpactScreen() {
         </div>
 
         <div
-          className={`mt-3 flex items-center gap-2 rounded-lg border px-3 py-2 text-xs ${
+          className={`mt-3 flex items-center gap-2 rounded-md border px-3 py-2 text-xs ${
             allocation.eligible
-              ? 'border-[#28D7C0]/35 bg-[#28D7C0]/10 text-[#28D7C0]'
-              : 'border-[#F5B942]/35 bg-[#F5B942]/10 text-[#F5B942]'
+              ? 'border-[#BBD3D7] bg-[#EDF5F6] text-[#153F46]'
+              : 'border-[#E6D4A6] bg-[#FBF5E4] text-[#855800]'
           }`}
         >
           {allocation.eligible ? (
-            <Scale className="h-4 w-4 shrink-0" />
+            <Scale className="h-4 w-4 shrink-0" strokeWidth={1.75} />
           ) : (
-            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <AlertTriangle className="h-4 w-4 shrink-0 text-[#9A6700]" strokeWidth={1.75} />
           )}
           <span>{allocation.eligibilityReason}</span>
         </div>
@@ -378,15 +385,15 @@ export function SocialImpactScreen() {
 
       {/* Map + Fair Allocation Table */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <div className="cg-card overflow-hidden">
-          <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] px-4 py-3">
-            <div className="flex min-w-0 items-center gap-2">
-              <MapPin className="h-4 w-4 shrink-0 text-[#28D7C0]" aria-hidden="true" />
-              <h2 className="truncate text-sm font-semibold text-[#E6EEF8]">
+        <div className="cg-panel overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-[#DDE4E5] bg-[#F5F7F7]/70 px-4 py-2.5">
+            <div className="flex items-center gap-2">
+              <MapPin className="h-4 w-4 shrink-0 text-[#1F5C66]" strokeWidth={1.75} aria-hidden="true" />
+              <h2 className="tabular-nums text-sm font-semibold text-[#1B2326]">
                 Nearby Partners ({maxDistanceKm} km)
               </h2>
             </div>
-            <span className="shrink-0 whitespace-nowrap rounded border border-[#F5B942]/40 bg-[#F5B942]/12 px-1.5 py-0.5 text-[10px] font-semibold text-[#F5B942]">
+            <span className="shrink-0 whitespace-nowrap rounded border border-[#E6D4A6] bg-[#FBF5E4] px-1.5 py-0.5 text-[10px] font-semibold text-[#9A6700]">
               SAMPLE — unverified
             </span>
           </div>
@@ -400,80 +407,80 @@ export function SocialImpactScreen() {
           </div>
         </div>
 
-        <div className="cg-card overflow-hidden xl:col-span-2">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-4 py-3">
+        <div className="cg-panel overflow-hidden xl:col-span-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DDE4E5] bg-[#F5F7F7]/70 px-4 py-3">
             <div>
-              <h2 className="text-sm font-semibold text-[#E6EEF8]">
+              <h2 className="text-sm font-semibold text-[#1B2326]">
                 Max-Min Fair Rescue Allocation
               </h2>
-              <p className="text-[11px] text-[#8FA3BF]">
+              <p className="tabular-nums text-[11px] text-[#627075]">
                 Allocated: {allocation.totalAllocatedKg} kg • Unallocated:{' '}
                 {allocation.unallocatedKg} kg • Jain&apos;s Index:{' '}
                 {allocation.jainsFairnessIndex.toFixed(3)}
               </p>
             </div>
-            <span className="rounded border border-[#F5B942]/40 bg-[#F5B942]/12 px-2 py-0.5 text-[10px] font-semibold text-[#F5B942]">
+            <span className="rounded border border-[#E6D4A6] bg-[#FBF5E4] px-2 py-0.5 text-[10px] font-semibold text-[#9A6700]">
               SAMPLE — unverified directory
             </span>
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-white/[0.06] bg-[#0C1729] text-[10px] uppercase tracking-wider text-[#8FA3BF]">
+            <table className="w-full text-left text-[11px]">
+              <thead className="border-b border-[#DDE4E5] bg-[#F5F7F7] text-[10px] font-semibold uppercase tracking-wider text-[#627075]">
                 <tr>
-                  <th className="px-3 py-2.5">Partner</th>
-                  <th className="px-3 py-2.5">Verification</th>
-                  <th className="px-3 py-2.5">Distance</th>
-                  <th className="px-3 py-2.5">Window</th>
-                  <th className="px-3 py-2.5">Accepts {commodity.name}?</th>
-                  <th className="px-3 py-2.5">Capacity</th>
-                  <th className="px-3 py-2.5 text-right">Allocated</th>
+                  <th className="px-1.5 py-2">Partner</th>
+                  <th className="px-1.5 py-2">Verification</th>
+                  <th className="px-1.5 py-2">Distance</th>
+                  <th className="px-1.5 py-2">Window</th>
+                  <th className="px-1.5 py-2">Accepts {commodity.name}?</th>
+                  <th className="px-1.5 py-2">Capacity</th>
+                  <th className="px-1.5 py-2 text-right">Allocated</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/[0.05]">
+              <tbody className="tabular-nums divide-y divide-[#DDE4E5]">
                 {allocation.allocations.map(({ partner, allocatedKg }) => {
                   const accepts = partner.acceptedCommodities.includes(
                     shipment.commodityId
                   );
                   const inRange = partner.distanceKm <= maxDistanceKm;
                   return (
-                    <tr key={partner.id} className="hover:bg-[#16243E]/30">
-                      <td className="px-3 py-2.5">
-                        <div className="font-medium text-[#E6EEF8]">
+                    <tr key={partner.id} className="transition-colors hover:bg-[#F5F7F7]">
+                      <td className="px-1.5 py-2">
+                        <div className="font-medium text-[#1B2326]">
                           {partner.name}
                         </div>
-                        <div className="text-[10px] text-[#8FA3BF]">
+                        <div className="text-[10px] text-[#627075]">
                           {partner.type}
                         </div>
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2.5">
-                        <span className="rounded border border-[#F5B942]/40 bg-[#F5B942]/10 px-1.5 py-0.5 text-[10px] font-semibold text-[#F5B942]">
+                      <td className="whitespace-nowrap px-1.5 py-2">
+                        <span className="rounded border border-[#E6D4A6] bg-[#FBF5E4] px-1.5 py-0.5 text-[10px] font-semibold text-[#9A6700]">
                           {partner.verificationBadge}
                         </span>
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2.5 font-mono">
+                      <td className="whitespace-nowrap px-1.5 py-2 font-mono">
                         <span
                           className={
-                            inRange ? 'text-[#E6EEF8]' : 'text-[#FF5470]'
+                            inRange ? 'text-[#1B2326]' : 'text-[#9F1D35]'
                           }
                         >
                           {partner.distanceKm} km
                         </span>
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2.5 text-[#8FA3BF]">
+                      <td className="px-1.5 py-2 text-[#4B585C]">
                         {partner.pickupWindow}
                       </td>
-                      <td className="px-3 py-2.5">
+                      <td className="px-1.5 py-2">
                         {accepts ? (
-                          <span className="text-[#28D7C0]">Yes</span>
+                          <span className="font-medium text-[#1F7A54]">Yes</span>
                         ) : (
-                          <span className="text-[#8FA3BF]">No</span>
+                          <span className="text-[#627075]">No</span>
                         )}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[#8FA3BF]">
+                      <td className="whitespace-nowrap px-1.5 py-2 font-mono text-[#4B585C]">
                         {partner.capacityKg} kg
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono font-bold text-[#28D7C0]">
+                      <td className="whitespace-nowrap px-1.5 py-2 text-right font-mono font-semibold text-[#1F5C66]">
                         {allocatedKg} kg
                       </td>
                     </tr>

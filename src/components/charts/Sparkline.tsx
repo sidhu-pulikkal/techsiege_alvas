@@ -2,13 +2,13 @@
 
 export function Sparkline({
   values,
-  color = '#28D7C0',
+  color = '#1F5C66',
 }: {
   values: number[];
   color?: string;
 }) {
   if (values.length < 2) {
-    return <span className="text-[10px] text-[#8FA3BF]">—</span>;
+    return <span className="text-[10px] text-[#627075]">--</span>;
   }
 
   const width = 76;
@@ -36,7 +36,7 @@ export function Sparkline({
       <polyline
         fill="none"
         stroke={color}
-        strokeWidth="1.8"
+        strokeWidth="1.75"
         strokeLinecap="round"
         strokeLinejoin="round"
         points={pts}

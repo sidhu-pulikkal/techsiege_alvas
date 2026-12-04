@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useSyncExternalStore } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
 import { Banner } from '@/components/layout/Banner';
 import { DemoGuideDrawer } from '@/components/layout/DemoGuideDrawer';
 import { Sidebar } from '@/components/layout/Sidebar';
@@ -48,29 +47,18 @@ export default function HomePage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#080D18] text-[#E6EEF8]">
+    <div className="flex min-h-screen flex-col bg-[#F5F7F7] text-[#1B2326]">
       <Banner />
       <div className="flex flex-1 flex-col lg:flex-row">
         <Sidebar />
         <div className="flex min-w-0 flex-1 flex-col">
           <TopBar />
-          <main className="flex-1 overflow-y-auto p-4 sm:p-6">
-            {!hydrated ? (
-              <div className="mx-auto max-w-7xl">{renderScreen()}</div>
-            ) : (
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={activeScreen}
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -4 }}
-                  transition={{ duration: 0.16, ease: 'easeOut' }}
-                  className="mx-auto max-w-7xl"
-                >
-                  {renderScreen()}
-                </motion.div>
-              </AnimatePresence>
-            )}
+          <main
+            id="main-content"
+            data-hydrated={hydrated ? 'true' : 'false'}
+            className="flex-1 overflow-y-auto px-4 py-5 sm:px-6 lg:px-8"
+          >
+            <div className="mx-auto max-w-[1360px]">{renderScreen()}</div>
           </main>
         </div>
       </div>

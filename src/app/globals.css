@@ -1,0 +1,68 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --color-midnight: #080D18;
+  --color-surface: #111C30;
+  --color-surface-elevated: #16243E;
+  --color-teal-accent: #28D7C0;
+  --color-intel-blue: #4D9CFF;
+  --color-watch: #F5B942;
+  --color-at-risk: #FF8A4C;
+  --color-critical: #FF5470;
+  --color-text-primary: #E6EEF8;
+  --color-text-muted: #8FA3BF;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  background-color: #080D18;
+  color: #E6EEF8;
+  font-family: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+
+.cg-card {
+  background-color: #111C30;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 0.75rem;
+}
+
+.cg-card-elevated {
+  background-color: #16243E;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0.75rem;
+}
+
+.cg-glow-teal {
+  text-shadow: 0 0 18px rgba(40, 215, 192, 0.35);
+}
+
+.cg-glow-blue {
+  text-shadow: 0 0 18px rgba(77, 156, 255, 0.35);
+}
+
+.cg-glow-critical {
+  text-shadow: 0 0 18px rgba(255, 84, 112, 0.35);
+}
+
+/* Custom sleek dark scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #080D18;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(143, 163, 191, 0.25);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(40, 215, 192, 0.45);
+}

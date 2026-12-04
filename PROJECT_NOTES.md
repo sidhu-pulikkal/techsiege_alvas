@@ -9,7 +9,17 @@
   - All API secrets stay strictly in `.env.local` (created empty) and `.gitignore` preserves `.env.example` while ignoring `.env.local`.
 - **Pages Working:** Command Centre (seeded shipments table + KPIs), Shipment Twin (Phase 1 config preview), Future Engine (Phase 3 preview), Decision Centre (Phase 4 weights preview), Social Impact (Phase 5 Measured vs Simulated preview), Data & Audit (source status, ASSUMED commodity/economic tables, future `Observation` sensor card), plus 6-step Demo Guide drawer and working TopBar sim clock.
 - **Verified Checks:** `npm run lint` (0 errors), `npm run build` (clean), browser test across all 6 screens + sim clock + Demo Guide at `http://localhost:3000` (0 console errors, 0 hydration warnings).
-- **Next Step:** Phase 4 — Decision Centre (deterministic agents, 2-round negotiation, weighted optimiser with live sliders, approval dialog, and persistent audit log).
+- **Next Step:** Phase 5 — Social Impact (deterministic SAMPLE rescue partners, max-min fair allocation, Jain's fairness index, Measured vs Simulated impact panel, and print/JSON report export).
+
+## Phase 4 — Decision Centre (Completed & Verified)
+- **Decisions Made:**
+  - Kept `insufficientData` (`<60%` completeness or `>3h` gap) as an explicit `"Human Review Required"` gate rather than hard-blocking all actions, matching Section 8 ("data completeness >= 60% or the action is marked 'human review required'").
+  - Built 7 deterministic pure-TypeScript agent modules (`Quality`, `Logistics`, `Market`, `Energy`, `Rescue`, `Risk & Compliance`, `Decision Coordinator`) running 2 rounds with all objections and trade-offs preserved transparently.
+- **Files Added / Updated:**
+  - Pure `src/lib/`: `agents/shared.ts`, `qualityAgent.ts`, `logisticsAgent.ts`, `marketAgent.ts`, `energyAgent.ts`, `rescueAgent.ts`, `riskComplianceAgent.ts`, `agents/index.ts`, `optimiser.ts`
+  - UI & Store: `ApprovalDialog.tsx`, `DecisionCentreScreen.tsx`, `useChillGuardStore.ts` (`weights`, `auditLog`, `recordDecision`), `futureEngine.ts`
+  - Tests: `src/lib/__tests__/decisionCentre.test.ts` (3 new tests; total 12 passing Vitest tests)
+- **Verified Checks:** `npm test` (`12/12` passed), `npm run lint` (`0` errors), `npm run build` (`clean`), and browser check verified live weight re-ranking, Blocked Scenario E reason, Round 1/2 agent views, mandatory human checks in `ApprovalDialog`, and audit log entry persistence (`0` console/hydration errors).
 
 ## Phase 3 — Food Future Engine and Time Machine (Completed & Verified)
 - **Decisions Made:**

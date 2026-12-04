@@ -169,11 +169,6 @@ function evaluateConstraints(args: {
   }
 
   const humanReviewRequired = args.snapshot.insufficientData;
-  if (humanReviewRequired) {
-    blockReasons.push(
-      `Data completeness ${args.snapshot.dataCompleteness}% (<60% or >3h gap) — human review required`
-    );
-  }
 
   return {
     feasible: blockReasons.length === 0,

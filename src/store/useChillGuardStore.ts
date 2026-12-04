@@ -10,7 +10,9 @@ import {
 } from '@/config/demoShipments';
 import { addMinutesISO } from '@/lib/time';
 import {
+  AuditRecord,
   MarketPriceRecord,
+  OptimiserWeights,
   RouteData,
   ScenarioParams,
   ScreenId,
@@ -47,6 +49,8 @@ interface ChillGuardState {
   weatherByShipment: Record<string, CorridorWeatherData>;
   pricesByShipment: Record<string, ShipmentPriceBundle>;
   scenarioParams: ScenarioParams;
+  weights: OptimiserWeights;
+  auditLog: AuditRecord[];
   liveLoading: boolean;
 
   setActiveScreen: (screen: ScreenId) => void;
@@ -60,6 +64,9 @@ interface ChillGuardState {
   setDemoGuideOpen: (open: boolean) => void;
   setScenarioParams: (partial: Partial<ScenarioParams>) => void;
   resetScenarioParams: () => void;
+  setWeights: (partial: Partial<OptimiserWeights>) => void;
+  resetWeights: () => void;
+  recordDecision: (record: Omit<AuditRecord, 'id' | 'timestamp'>) => void;
   addSimEvent: (
     shipmentId: string,
     type: SimEventType,
@@ -127,6 +134,8 @@ export const useChillGuardStore = create<ChillGuardState>()(
       weatherByShipment: {},
       pricesByShipment: {},
       scenarioParams: { ...ASSUMPTIONS.defaultScenarioParams },
+      weights: { ...ASSUMPTIONS.defaultWeights },
+      auditLog: [],
       liveLoading: false,
 
       setActiveScreen: (screen) => set({ activeScreen: screen }),
@@ -158,6 +167,30 @@ export const useChillGuardStore = create<ChillGuardState>()(
         })),
       resetScenarioParams: () =>
         set({ scenarioParams: { ...ASSUMPTIONS.defaultScenarioParams } }),
+      setWeights: (partial) =>
+        set((s) => ({
+          weights: { ...s.weights, ...partial },
+        })),
+      resetWeights: () => set({ weights: { ...ASSUMPTIONS.defaultWeights } }),
+      recordDecision: (record) =>
+        set((s) => {
+          const entry: AuditRecord = {
+            ...record,
+            id: `aud-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+            timestamp: new Date().toISOString(),
+          };
+          return {
+            auditLog: [entry, ...s.auditLog],
+            shipments:
+              record.decisionStatus === 'approved'
+                ? s.shipments.map((sh) =>
+                    sh.id === record.shipmentId
+                      ? { ...sh, status: 'action_approved' }
+                      : sh
+                  )
+                : s.shipments,
+          };
+        }),
 
       addSimEvent: (shipmentId, type, durationMinutes, severity, label) =>
         set((s) => {
@@ -319,6 +352,7 @@ export const useChillGuardStore = create<ChillGuardState>()(
           weatherByShipment: {},
           pricesByShipment: {},
           scenarioParams: { ...ASSUMPTIONS.defaultScenarioParams },
+          weights: { ...ASSUMPTIONS.defaultWeights },
         });
         void get().refreshAllLiveData();
       },
@@ -342,6 +376,8 @@ export const useChillGuardStore = create<ChillGuardState>()(
         simTime: state.simTime,
         simSpeed: state.simSpeed,
         faultLevel: state.faultLevel,
+        weights: state.weights,
+        auditLog: state.auditLog,
       }),
     }
   )

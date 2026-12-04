@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CheckCircle2, ShieldAlert, X, XCircle } from 'lucide-react';
 import { OptimiserWeights, ScenarioResult, TwinSnapshot } from '@/lib/types';
 import { useChillGuardStore } from '@/store/useChillGuardStore';
@@ -29,6 +29,15 @@ export function ApprovalDialog({
   const recordDecision = useChillGuardStore((s) => s.recordDecision);
   const [checkedMap, setCheckedMap] = useState<Record<number, boolean>>({});
   const [notes, setNotes] = useState('');
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
 
   if (!open || !scenario) return null;
 

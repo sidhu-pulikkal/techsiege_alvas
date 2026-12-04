@@ -66,7 +66,7 @@ export function Sidebar() {
   const setDemoGuideOpen = useChillGuardStore((s) => s.setDemoGuideOpen);
 
   return (
-    <aside className="flex w-full shrink-0 flex-col justify-between border-b border-white/[0.06] bg-[#0B1322] lg:w-56 lg:border-b-0 lg:border-r">
+    <aside className="no-print flex w-full shrink-0 flex-col justify-between border-b border-white/[0.06] bg-[#0B1322] lg:w-56 lg:border-b-0 lg:border-r">
       <div className="p-4">
         <div className="mb-5 flex items-center justify-between lg:block">
           <Logo />

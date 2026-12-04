@@ -9,7 +9,27 @@
   - All API secrets stay strictly in `.env.local` (created empty) and `.gitignore` preserves `.env.example` while ignoring `.env.local`.
 - **Pages Working:** Command Centre (seeded shipments table + KPIs), Shipment Twin (Phase 1 config preview), Future Engine (Phase 3 preview), Decision Centre (Phase 4 weights preview), Social Impact (Phase 5 Measured vs Simulated preview), Data & Audit (source status, ASSUMED commodity/economic tables, future `Observation` sensor card), plus 6-step Demo Guide drawer and working TopBar sim clock.
 - **Verified Checks:** `npm run lint` (0 errors), `npm run build` (clean), browser test across all 6 screens + sim clock + Demo Guide at `http://localhost:3000` (0 console errors, 0 hydration warnings).
-- **Next Step:** Phase 5 — Social Impact (deterministic SAMPLE rescue partners, max-min fair allocation, Jain's fairness index, Measured vs Simulated impact panel, and print/JSON report export).
+- **Status:** All 6 Core Phases Complete & Verified (Ready for `"pre-redesign"` baseline and 3D Light/Dark UI Redesign when requested).
+
+## Phase 6 — Data & Audit, Polish, Demo Mode (Completed & Verified)
+- **Decisions Made:**
+  - Replaced `vitest.config.ts` with `vitest.config.mts` to eliminate Vite's CommonJS config deprecation notice.
+  - Added `Escape` key dismissal across `DemoGuideDrawer`, `NewShipmentDialog`, and `ApprovalDialog`, plus responsive `max-w-full truncate` sizing in `TopBar` shipment selector and non-wrapping partner verification badges in `SocialImpactScreen`.
+- **Files Added / Updated:**
+  - `DataAuditScreen.tsx` (refresh sources, full audit trail table with snapshot/source mix/weights, hard safety constraints summary, `How Real Sensors Plug In` schema)
+  - `DemoGuideDrawer.tsx` (6-step Operation Save the Shipment interactive guide + Reset + Escape)
+  - `SocialImpactScreen.tsx`, `TopBar.tsx`, `NewShipmentDialog.tsx`, `ApprovalDialog.tsx`, `vitest.config.mts`, `README.md`, `PROJECT_NOTES.md`
+- **Verified Checks:** `npm test` (`15/15` passed across 4 suites), `npm run lint` (`0` errors), `npm run build` (`clean`), end-to-end 6-step demo walkthrough & responsive browser verification (`1920x1080`, `1366x768`, `768x1024`) with `0` console/hydration errors.
+
+## Phase 5 — Social Impact (Completed & Verified)
+- **Decisions Made:**
+  - Generated deterministic `SAMPLE — unverified` rescue partners around the active vehicle centroid (`3–25 km`, `200–1,500 kg` capacity) so partners move relative to shipment location and can be replaced cleanly with a real directory later.
+  - Water-filling max-min fair allocator enforces the mandatory safety inspection check, `0.90` loss threshold, commodity acceptance, `maxDistanceKm` filter, and per-partner capacity limits, computing Jain's fairness index across eligible partners.
+- **Files Added / Updated:**
+  - Pure `src/lib/`: `rescue.ts`
+  - UI & Styles: `RescueMap.tsx`/`RescueMapInner.tsx`, `SocialImpactScreen.tsx`, `globals.css` (`@media print`), `Sidebar.tsx` & `TopBar.tsx` (`no-print`)
+  - Tests: `src/lib/__tests__/rescue.test.ts` (3 new tests; total 15 passing Vitest tests)
+- **Verified Checks:** `npm test` (`15/15` passed), `npm run lint` (`0` errors), `npm run build` (`clean`), and browser verification confirmed `"None yet"` Measured vs Simulated potential panel, `"SAMPLE — unverified"` partner badges, safety inspection gate, `12 km` distance filter + capacity fairness (`1.000` Jain index), RescueMap rendering, JSON report download, and `0` console/hydration errors.
 
 ## Phase 4 — Decision Centre (Completed & Verified)
 - **Decisions Made:**

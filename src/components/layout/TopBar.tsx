@@ -40,7 +40,7 @@ export function TopBar() {
   ];
 
   return (
-    <header className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] bg-[#0B1322]/90 px-4 py-3 backdrop-blur">
+    <header className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] bg-[#0B1322]/90 px-4 py-3 backdrop-blur">
       {/* Left: Sim Clock + Controls */}
       <div className="flex flex-wrap items-center gap-2.5">
         <div className="flex items-center gap-2 rounded-lg border border-white/[0.08] bg-[#111C30] px-3 py-1.5">
@@ -112,10 +112,10 @@ export function TopBar() {
       </div>
 
       {/* Middle: Active Shipment Selector */}
-      <div className="flex items-center gap-2">
+      <div className="flex min-w-0 max-w-full items-center gap-2">
         <label
           htmlFor="active-shipment-select"
-          className="text-xs font-medium text-[#8FA3BF]"
+          className="shrink-0 text-xs font-medium text-[#8FA3BF]"
         >
           Shipment:
         </label>
@@ -123,7 +123,7 @@ export function TopBar() {
           id="active-shipment-select"
           value={selectedShipmentId}
           onChange={(e) => setSelectedShipmentId(e.target.value)}
-          className="rounded-lg border border-white/[0.1] bg-[#111C30] px-3 py-1.5 text-xs font-medium text-[#E6EEF8] focus:border-[#28D7C0] focus:outline-none"
+          className="min-w-0 max-w-full truncate rounded-lg border border-white/[0.1] bg-[#111C30] px-3 py-1.5 text-xs font-medium text-[#E6EEF8] focus:border-[#28D7C0] focus:outline-none sm:max-w-sm"
         >
           {shipments.map((sh) => {
             const commodityName = COMMODITIES[sh.commodityId]?.name ?? sh.commodityId;

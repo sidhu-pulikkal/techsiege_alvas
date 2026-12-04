@@ -80,3 +80,27 @@ body {
 .cg-dark-map .leaflet-control-attribution a {
   color: #4d9cff !important;
 }
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #0b1220 !important;
+  }
+
+  .cg-card,
+  .cg-card-elevated {
+    background: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    color: #0b1220 !important;
+    box-shadow: none !important;
+  }
+
+  * {
+    color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
+  }
+}

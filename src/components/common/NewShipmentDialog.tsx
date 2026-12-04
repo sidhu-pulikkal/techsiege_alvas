@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Loader2, Plus, X } from 'lucide-react';
 import { COMMODITY_LIST } from '@/config/commodities';
 import { buildFallbackRoute } from '@/config/demoShipments';
@@ -35,6 +35,15 @@ export function NewShipmentDialog({ open, onClose }: NewShipmentDialogProps) {
   const [destPlace, setDestPlace] = useState('Chennai');
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
 
   if (!open) return null;
 

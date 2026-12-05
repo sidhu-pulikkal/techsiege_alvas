@@ -119,6 +119,113 @@ const INITIAL_SOURCE_STATUSES: Record<
   },
 };
 
+const PENDING_WRITES = new Map<string, string>();
+const WRITE_TIMERS = new Map<string, number>();
+let flushHookRegistered = false;
+
+function flushPendingStorageWrites() {
+  if (typeof window === 'undefined') return;
+  for (const [key, timerId] of WRITE_TIMERS.entries()) {
+    window.clearTimeout(timerId);
+    WRITE_TIMERS.delete(key);
+  }
+  for (const [key, value] of PENDING_WRITES.entries()) {
+    try {
+      window.localStorage.setItem(key, value);
+    } catch {
+      // Ignore quota/storage errors safely
+    }
+    PENDING_WRITES.delete(key);
+  }
+}
+
+function createDebouncedLocalStorage() {
+  if (typeof window === 'undefined') {
+    return {
+      getItem: () => null,
+      setItem: () => {},
+      removeItem: () => {},
+    };
+  }
+
+  if (!flushHookRegistered) {
+    flushHookRegistered = true;
+    window.addEventListener('pagehide', flushPendingStorageWrites);
+    window.addEventListener('beforeunload', flushPendingStorageWrites);
+  }
+
+  return {
+    getItem: (name: string) => PENDING_WRITES.get(name) ?? window.localStorage.getItem(name),
+    setItem: (name: string, value: string) => {
+      PENDING_WRITES.set(name, value);
+      const existing = WRITE_TIMERS.get(name);
+      if (existing !== undefined) {
+        window.clearTimeout(existing);
+      }
+      const id = window.setTimeout(() => {
+        WRITE_TIMERS.delete(name);
+        const latest = PENDING_WRITES.get(name);
+        if (latest !== undefined) {
+          PENDING_WRITES.delete(name);
+          try {
+            window.localStorage.setItem(name, latest);
+          } catch {
+            // Ignore quota/storage errors safely
+          }
+        }
+      }, 500);
+      WRITE_TIMERS.set(name, id);
+    },
+    removeItem: (name: string) => {
+      PENDING_WRITES.delete(name);
+      const existing = WRITE_TIMERS.get(name);
+      if (existing !== undefined) {
+        window.clearTimeout(existing);
+        WRITE_TIMERS.delete(name);
+      }
+      window.localStorage.removeItem(name);
+    },
+  };
+}
+
+async function fetchShipmentLiveBundle(shipment: Shipment) {
+  const commodity = COMMODITIES[shipment.commodityId];
+  const [routeRes, weatherRes, pricesRes] = await Promise.all([
+    fetch(
+      `/api/routing?originLat=${shipment.origin.lat}&originLon=${shipment.origin.lon}&destLat=${shipment.destination.lat}&destLon=${shipment.destination.lon}&originName=${encodeURIComponent(
+        shipment.origin.name
+      )}&destName=${encodeURIComponent(shipment.destination.name)}`
+    ).then((r) => r.json() as Promise<SourceFetchResult<RouteData>>),
+    fetch(
+      `/api/weather?mode=corridor&originLat=${shipment.origin.lat}&originLon=${shipment.origin.lon}&destLat=${shipment.destination.lat}&destLon=${shipment.destination.lon}&startIso=${encodeURIComponent(
+        shipment.plannedDeparture
+      )}`
+    ).then(
+      (r) => r.json() as Promise<SourceFetchResult<CorridorWeatherData>>
+    ),
+    fetch(
+      `/api/prices?commodityId=${shipment.commodityId}&commodity=${encodeURIComponent(
+        commodity.priceQueryName
+      )}&state=${encodeURIComponent(shipment.destination.state)}`
+    ).then(
+      (r) =>
+        r.json() as Promise<{
+          data: {
+            primaryMarket: MarketPriceRecord;
+            alternativeMarkets: MarketPriceRecord[];
+            scope: 'Destination State' | 'All-India' | 'Fallback Default';
+          };
+          source: 'LIVE_API' | 'FALLBACK';
+          fetchedAt: string;
+          provider: string;
+          note: string;
+        }>
+    ),
+  ]);
+
+  return { shipmentId: shipment.id, routeRes, weatherRes, pricesRes };
+}
+
 export const useChillGuardStore = create<ChillGuardState>()(
   persist(
     (set, get) => ({
@@ -231,40 +338,9 @@ export const useChillGuardStore = create<ChillGuardState>()(
         })),
 
       fetchLiveForShipment: async (shipment) => {
-        const commodity = COMMODITIES[shipment.commodityId];
         try {
-          const [routeRes, weatherRes, pricesRes] = await Promise.all([
-            fetch(
-              `/api/routing?originLat=${shipment.origin.lat}&originLon=${shipment.origin.lon}&destLat=${shipment.destination.lat}&destLon=${shipment.destination.lon}&originName=${encodeURIComponent(
-                shipment.origin.name
-              )}&destName=${encodeURIComponent(shipment.destination.name)}`
-            ).then((r) => r.json() as Promise<SourceFetchResult<RouteData>>),
-            fetch(
-              `/api/weather?mode=corridor&originLat=${shipment.origin.lat}&originLon=${shipment.origin.lon}&destLat=${shipment.destination.lat}&destLon=${shipment.destination.lon}&startIso=${encodeURIComponent(
-                shipment.plannedDeparture
-              )}`
-            ).then(
-              (r) => r.json() as Promise<SourceFetchResult<CorridorWeatherData>>
-            ),
-            fetch(
-              `/api/prices?commodityId=${shipment.commodityId}&commodity=${encodeURIComponent(
-                commodity.priceQueryName
-              )}&state=${encodeURIComponent(shipment.destination.state)}`
-            ).then(
-              (r) =>
-                r.json() as Promise<{
-                  data: {
-                    primaryMarket: MarketPriceRecord;
-                    alternativeMarkets: MarketPriceRecord[];
-                    scope: 'Destination State' | 'All-India' | 'Fallback Default';
-                  };
-                  source: 'LIVE_API' | 'FALLBACK';
-                  fetchedAt: string;
-                  provider: string;
-                  note: string;
-                }>
-            ),
-          ]);
+          const { routeRes, weatherRes, pricesRes } =
+            await fetchShipmentLiveBundle(shipment);
 
           set((s) => ({
             shipments: s.shipments.map((sh) =>
@@ -333,9 +409,86 @@ export const useChillGuardStore = create<ChillGuardState>()(
         set({ liveLoading: true });
         try {
           const currentShipments = get().shipments;
-          await Promise.all(
-            currentShipments.map((sh) => get().fetchLiveForShipment(sh))
+          const settled = await Promise.allSettled(
+            currentShipments.map((sh) => fetchShipmentLiveBundle(sh))
           );
+
+          const fulfilled = settled
+            .filter(
+              (
+                r
+              ): r is PromiseFulfilledResult<
+                Awaited<ReturnType<typeof fetchShipmentLiveBundle>>
+              > => r.status === 'fulfilled'
+            )
+            .map((r) => r.value);
+
+          if (fulfilled.length > 0) {
+            const byId = new Map(fulfilled.map((item) => [item.shipmentId, item]));
+            const last = fulfilled[fulfilled.length - 1];
+            set((s) => {
+              const nextWeather = { ...s.weatherByShipment };
+              const nextPrices = { ...s.pricesByShipment };
+              for (const item of fulfilled) {
+                if (item.weatherRes?.data) {
+                  nextWeather[item.shipmentId] = item.weatherRes.data;
+                }
+                if (item.pricesRes?.data) {
+                  nextPrices[item.shipmentId] = {
+                    ...item.pricesRes.data,
+                    source: item.pricesRes.source,
+                    fetchedAt: item.pricesRes.fetchedAt,
+                    provider: item.pricesRes.provider,
+                    note: item.pricesRes.note,
+                  };
+                }
+              }
+
+              return {
+                shipments: s.shipments.map((sh) => {
+                  const found = byId.get(sh.id);
+                  return found?.routeRes?.data
+                    ? { ...sh, route: found.routeRes.data }
+                    : sh;
+                }),
+                weatherByShipment: nextWeather,
+                pricesByShipment: nextPrices,
+                sourceStatuses: {
+                  ...s.sourceStatuses,
+                  routing: last.routeRes
+                    ? {
+                        key: 'routing',
+                        label: 'Routing',
+                        source: last.routeRes.source,
+                        provider: last.routeRes.provider,
+                        fetchedAt: last.routeRes.fetchedAt,
+                        note: last.routeRes.note,
+                      }
+                    : s.sourceStatuses.routing,
+                  weather: last.weatherRes
+                    ? {
+                        key: 'weather',
+                        label: 'Weather',
+                        source: last.weatherRes.source,
+                        provider: last.weatherRes.provider,
+                        fetchedAt: last.weatherRes.fetchedAt,
+                        note: last.weatherRes.note,
+                      }
+                    : s.sourceStatuses.weather,
+                  prices: last.pricesRes
+                    ? {
+                        key: 'prices',
+                        label: 'Prices',
+                        source: last.pricesRes.source,
+                        provider: last.pricesRes.provider,
+                        fetchedAt: last.pricesRes.fetchedAt,
+                        note: last.pricesRes.note,
+                      }
+                    : s.sourceStatuses.prices,
+                },
+              };
+            });
+          }
         } finally {
           set({ liveLoading: false });
         }
@@ -359,15 +512,7 @@ export const useChillGuardStore = create<ChillGuardState>()(
     }),
     {
       name: 'chillguard-state-v2',
-      storage: createJSONStorage(() =>
-        typeof window !== 'undefined'
-          ? window.localStorage
-          : {
-              getItem: () => null,
-              setItem: () => {},
-              removeItem: () => {},
-            }
-      ),
+      storage: createJSONStorage(() => createDebouncedLocalStorage()),
       skipHydration: true,
       partialize: (state) => ({
         activeScreen: state.activeScreen,

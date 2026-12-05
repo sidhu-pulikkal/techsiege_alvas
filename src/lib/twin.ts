@@ -9,7 +9,7 @@ import {
 import { SimulationTimeline } from '@/lib/simulator';
 import { addMinutesISO, diffMinutes } from '@/lib/time';
 import { RiskFactor, Shipment, TwinSnapshot } from '@/lib/types';
-import { CorridorWeatherData, getBlendedAmbientTempC } from '@/lib/weather';
+import { CorridorWeatherData, getBlendedAmbientTempAtMs } from '@/lib/weather';
 
 /**
  * Builds a complete Digital Twin snapshot from a SimulationTimeline,
@@ -72,6 +72,7 @@ export function buildTwinAnalysis(
   const mcSeed =
     shipment.seed ^ hashStringToSeed(`${shipment.id}:${simTime}:${shipment.events.length}`);
 
+  const simStartMs = simMs;
   const forecast = runMonteCarloForecast({
     seed: mcSeed,
     simTimeIso: simTime,
@@ -81,13 +82,13 @@ export function buildTwinAnalysis(
     commodity,
     remainingTravelHours,
     ambientTempAtOffsetHours: (offsetHours) => {
-      const futureIso = addMinutesISO(simTime, offsetHours * 60);
+      const futureMs = simStartMs + offsetHours * 3_600_000;
       const fracProgress =
         remainingTravelHours > 0
           ? latest.progress +
             (1 - latest.progress) * Math.min(1, offsetHours / remainingTravelHours)
           : 1;
-      return getBlendedAmbientTempC(futureIso, fracProgress, weatherData).tempC;
+      return getBlendedAmbientTempAtMs(futureMs, fracProgress, weatherData).tempC;
     },
     activeAndFutureEvents: futureEvents,
     dataCompletenessPct: timeline.validation.dataCompletenessPct,

@@ -14,6 +14,7 @@ import {
   Trash2,
   WifiOff,
 } from 'lucide-react';
+import { ASSUMPTIONS } from '@/config/assumptions';
 import { COMMODITIES } from '@/config/commodities';
 import { SourceBadge } from '@/components/common/SourceBadge';
 import { StatusChip } from '@/components/common/StatusChip';
@@ -22,6 +23,8 @@ import { TemperatureChart } from '@/components/charts/TemperatureChart';
 import { TwinMap } from '@/components/maps/TwinMap';
 import { simulate } from '@/lib/simulator';
 import {
+  addMinutesISO,
+  diffMinutes,
   formatDurationHours,
   formatISTClock,
   formatISTTimeOnly,
@@ -53,18 +56,36 @@ export function ShipmentTwinScreen() {
   const weatherData = weatherByShipment[shipment.id];
   const priceBundle = pricesByShipment[shipment.id];
 
+  const simStepCount = Math.max(
+    0,
+    Math.floor(
+      diffMinutes(simTime, shipment.plannedDeparture) / ASSUMPTIONS.stepMinutes
+    )
+  );
+  const effectiveSimTime = useMemo(
+    () =>
+      addMinutesISO(
+        shipment.plannedDeparture,
+        simStepCount * ASSUMPTIONS.stepMinutes
+      ),
+    [shipment.plannedDeparture, simStepCount]
+  );
+
   const { timeline, snapshot, forecast } = useMemo(() => {
-    const tl = simulate(shipment, shipment.seed, shipment.events, simTime, {
-      faultLevel,
-      weatherData,
-    });
+    const tl = simulate(
+      shipment,
+      shipment.seed,
+      shipment.events,
+      effectiveSimTime,
+      { faultLevel, weatherData }
+    );
     const analysis = buildTwinAnalysis(shipment, tl, weatherData);
     return {
       timeline: tl,
       snapshot: analysis.snapshot,
       forecast: analysis.forecast,
     };
-  }, [shipment, simTime, faultLevel, weatherData]);
+  }, [shipment, effectiveSimTime, faultLevel, weatherData]);
 
   const latestStep = timeline.steps[timeline.steps.length - 1];
   const altMarkets = priceBundle?.alternativeMarkets ?? [];

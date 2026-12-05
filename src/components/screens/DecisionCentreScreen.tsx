@@ -13,6 +13,7 @@ import {
   Scale,
   XCircle,
 } from 'lucide-react';
+import { ASSUMPTIONS } from '@/config/assumptions';
 import { COMMODITIES } from '@/config/commodities';
 import { ApprovalDialog } from '@/components/common/ApprovalDialog';
 import { SourceBadge } from '@/components/common/SourceBadge';
@@ -24,7 +25,7 @@ import { resolveShipmentMarkets } from '@/lib/markets';
 import { rankScenarios } from '@/lib/optimiser';
 import { classifyRiskBand } from '@/lib/shelfLife';
 import { simulate } from '@/lib/simulator';
-import { formatISTClock } from '@/lib/time';
+import { addMinutesISO, diffMinutes, formatISTClock } from '@/lib/time';
 import { buildTwinSnapshot } from '@/lib/twin';
 import { ScenarioResult } from '@/lib/types';
 import { useChillGuardStore } from '@/store/useChillGuardStore';
@@ -42,6 +43,7 @@ export function DecisionCentreScreen() {
 
   const setWeights = useChillGuardStore((s) => s.setWeights);
   const resetWeights = useChillGuardStore((s) => s.resetWeights);
+  const setScenarioParams = useChillGuardStore((s) => s.setScenarioParams);
   const setActiveScreen = useChillGuardStore((s) => s.setActiveScreen);
 
   const [activeRound, setActiveRound] = useState<1 | 2>(2);
@@ -56,18 +58,37 @@ export function DecisionCentreScreen() {
     shipments.find((s) => s.id === selectedShipmentId) ?? shipments[0];
   const commodity = COMMODITIES[shipment.commodityId];
   const weatherData = weatherByShipment[shipment.id];
-  const marketSummary = resolveShipmentMarkets(
-    shipment,
-    pricesByShipment[shipment.id]
+  const priceBundle = pricesByShipment[shipment.id];
+  const marketSummary = useMemo(
+    () => resolveShipmentMarkets(shipment, priceBundle),
+    [shipment, priceBundle]
   );
 
-  const { snapshot, optimiserOut, negotiation } = useMemo(() => {
-    const tl = simulate(shipment, shipment.seed, shipment.events, simTime, {
-      faultLevel,
-      weatherData,
-    });
+  const simStepCount = Math.max(
+    0,
+    Math.floor(
+      diffMinutes(simTime, shipment.plannedDeparture) / ASSUMPTIONS.stepMinutes
+    )
+  );
+  const effectiveSimTime = useMemo(
+    () =>
+      addMinutesISO(
+        shipment.plannedDeparture,
+        simStepCount * ASSUMPTIONS.stepMinutes
+      ),
+    [shipment.plannedDeparture, simStepCount]
+  );
+
+  const { snapshot, scenarios } = useMemo(() => {
+    const tl = simulate(
+      shipment,
+      shipment.seed,
+      shipment.events,
+      effectiveSimTime,
+      { faultLevel, weatherData }
+    );
     const snap = buildTwinSnapshot(shipment, tl, weatherData);
-    const scenarios = evaluateScenarios({
+    const scList = evaluateScenarios({
       shipment,
       timeline: tl,
       snapshot: snap,
@@ -76,27 +97,32 @@ export function DecisionCentreScreen() {
       params: scenarioParams,
       weatherData,
     });
+    return { snapshot: snap, scenarios: scList };
+  }, [
+    shipment,
+    effectiveSimTime,
+    faultLevel,
+    weatherData,
+    marketSummary,
+    scenarioParams,
+  ]);
+
+  const { optimiserOut, negotiation } = useMemo(() => {
     const opt = rankScenarios(scenarios, weights);
     const neg = runAgentNegotiation(
-      snap,
+      snapshot,
       scenarios,
       weights,
       scenarioParams.coldStorageDetourMinutes,
       scenarioParams.rescueSafetyInspected
     );
-    return {
-      snapshot: snap,
-      optimiserOut: opt,
-      negotiation: neg,
-    };
+    return { optimiserOut: opt, negotiation: neg };
   }, [
-    shipment,
-    simTime,
-    faultLevel,
-    weatherData,
-    marketSummary,
-    scenarioParams,
+    snapshot,
+    scenarios,
     weights,
+    scenarioParams.coldStorageDetourMinutes,
+    scenarioParams.rescueSafetyInspected,
   ]);
 
   const topItem = optimiserOut.ranked[0] ?? null;
@@ -213,6 +239,18 @@ export function DecisionCentreScreen() {
               </div>
             ))}
           </div>
+
+          <label className="mt-3.5 flex cursor-pointer items-center gap-2 border-t border-[#DDE4E5] pt-3 text-xs text-[#1B2326]">
+            <input
+              type="checkbox"
+              checked={scenarioParams.rescueSafetyInspected}
+              onChange={(e) =>
+                setScenarioParams({ rescueSafetyInspected: e.target.checked })
+              }
+              className="h-3.5 w-3.5 accent-[#1F5C66]"
+            />
+            <span>Safety inspection cleared (unlock Food Rescue E)</span>
+          </label>
         </div>
 
         {/* Why Ranked First + Primary Approval Actions */}

@@ -9,6 +9,7 @@ import {
   Plus,
   RefreshCw,
 } from 'lucide-react';
+import { ASSUMPTIONS } from '@/config/assumptions';
 import { COMMODITIES } from '@/config/commodities';
 import { NewShipmentDialog } from '@/components/common/NewShipmentDialog';
 import { SourceBadge } from '@/components/common/SourceBadge';
@@ -17,7 +18,7 @@ import { Sparkline } from '@/components/charts/Sparkline';
 import { FleetMap } from '@/components/maps/FleetMap';
 import { getBandPriceFactor } from '@/lib/shelfLife';
 import { simulate } from '@/lib/simulator';
-import { formatISTTimeOnly } from '@/lib/time';
+import { addMinutesISO, diffMinutes, formatISTTimeOnly } from '@/lib/time';
 import { buildTwinSnapshot } from '@/lib/twin';
 import { RiskLevel } from '@/lib/types';
 import { useChillGuardStore } from '@/store/useChillGuardStore';
@@ -44,13 +45,42 @@ export function CommandCentreScreen() {
 
   const [newDialogOpen, setNewDialogOpen] = useState(false);
 
+  // Quantize simTime to 5-minute step buckets so 1x playback doesn't re-run Monte Carlo every 1s
+  const simBucketKey = shipments
+    .map((sh) => {
+      const steps = Math.max(
+        0,
+        Math.floor(
+          diffMinutes(simTime, sh.plannedDeparture) / ASSUMPTIONS.stepMinutes
+        )
+      );
+      return `${sh.id}:${steps}`;
+    })
+    .join('|');
+
   const fleetStates = useMemo(() => {
     return shipments.map((shipment) => {
+      const steps = Math.max(
+        0,
+        Math.floor(
+          diffMinutes(simTime, shipment.plannedDeparture) / ASSUMPTIONS.stepMinutes
+        )
+      );
+      const bucketTime = addMinutesISO(
+        shipment.plannedDeparture,
+        steps * ASSUMPTIONS.stepMinutes
+      );
       const weather = weatherByShipment[shipment.id];
-      const timeline = simulate(shipment, shipment.seed, shipment.events, simTime, {
-        faultLevel,
-        weatherData: weather,
-      });
+      const timeline = simulate(
+        shipment,
+        shipment.seed,
+        shipment.events,
+        bucketTime,
+        {
+          faultLevel,
+          weatherData: weather,
+        }
+      );
       const snapshot = buildTwinSnapshot(shipment, timeline, weather);
       const commodity = COMMODITIES[shipment.commodityId];
       const priceBundle = pricesByShipment[shipment.id];
@@ -78,7 +108,18 @@ export function CommandCentreScreen() {
         valueAtRiskInr,
       };
     });
-  }, [shipments, simTime, faultLevel, weatherByShipment, pricesByShipment]);
+    // simBucketKey already captures step-level transitions across all shipments
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shipments, simBucketKey, faultLevel, weatherByShipment, pricesByShipment]);
+
+  const mapItems = useMemo(
+    () =>
+      fleetStates.map((f) => ({
+        shipment: f.shipment,
+        snapshot: f.snapshot,
+      })),
+    [fleetStates]
+  );
 
   const atRiskShipments = fleetStates.filter(
     (f) => f.snapshot.riskLevel !== 'Good' || f.snapshot.lossProbability >= 0.2
@@ -280,10 +321,7 @@ export function CommandCentreScreen() {
           </div>
           <div className="p-3">
             <FleetMap
-              items={fleetStates.map((f) => ({
-                shipment: f.shipment,
-                snapshot: f.snapshot,
-              }))}
+              items={mapItems}
               selectedShipmentId={selectedShipmentId}
               onSelectShipment={(id) => setSelectedShipmentId(id)}
             />

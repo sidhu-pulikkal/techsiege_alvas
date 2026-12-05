@@ -13,9 +13,9 @@ const DEFAULT_ALT_COORDS: Record<
   { market: string; district: string; state: string; lat: number; lon: number; mult: number }[]
 > = {
   'Tamil Nadu': [
-    { market: 'Vellore Mandi', district: 'Vellore', state: 'Tamil Nadu', lat: 12.9165, lon: 79.1325, mult: 0.96 },
-    { market: 'Hosur Vegetable Market', district: 'Krishnagiri', state: 'Tamil Nadu', lat: 12.7409, lon: 77.8253, mult: 0.92 },
-    { market: 'Krishnagiri Uzhavar Sandhai', district: 'Krishnagiri', state: 'Tamil Nadu', lat: 12.5186, lon: 78.2137, mult: 0.9 },
+    { market: 'Vellore Mandi', district: 'Vellore', state: 'Tamil Nadu', lat: 12.9165, lon: 79.1325, mult: 0.88 },
+    { market: 'Hosur Vegetable Market', district: 'Krishnagiri', state: 'Tamil Nadu', lat: 12.7409, lon: 77.8253, mult: 0.90 },
+    { market: 'Krishnagiri Uzhavar Sandhai', district: 'Krishnagiri', state: 'Tamil Nadu', lat: 12.5186, lon: 78.2137, mult: 0.87 },
   ],
   Maharashtra: [
     { market: 'Pune Gultekdi APMC', district: 'Pune', state: 'Maharashtra', lat: 18.4878, lon: 73.8685, mult: 0.95 },

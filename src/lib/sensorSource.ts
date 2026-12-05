@@ -45,6 +45,42 @@ export interface SensorSource {
   ): RoutePosition;
 }
 
+interface CachedPolyline {
+  segLengths: Float64Array;
+  cumDist: Float64Array;
+  bearings: Int16Array;
+  rawPolyKm: number;
+}
+
+const POLYLINE_CACHE = new WeakMap<readonly [number, number][], CachedPolyline>();
+
+function getCachedPolyline(coords: readonly [number, number][]): CachedPolyline {
+  const hit = POLYLINE_CACHE.get(coords);
+  if (hit) return hit;
+
+  const segCount = coords.length - 1;
+  const segLengths = new Float64Array(segCount);
+  const cumDist = new Float64Array(segCount);
+  const bearings = new Int16Array(segCount);
+  let rawPolyKm = 0;
+
+  for (let i = 0; i < segCount; i += 1) {
+    const lat1 = coords[i][0];
+    const lon1 = coords[i][1];
+    const lat2 = coords[i + 1][0];
+    const lon2 = coords[i + 1][1];
+    const len = haversineKm({ lat: lat1, lon: lon1 }, { lat: lat2, lon: lon2 });
+    segLengths[i] = len;
+    rawPolyKm += len;
+    cumDist[i] = rawPolyKm;
+    bearings[i] = computeBearingDeg(lat1, lon1, lat2, lon2);
+  }
+
+  const entry: CachedPolyline = { segLengths, cumDist, bearings, rawPolyKm };
+  POLYLINE_CACHE.set(coords, entry);
+  return entry;
+}
+
 function computeBearingDeg(
   lat1: number,
   lon1: number,
@@ -178,17 +214,8 @@ export class SimulatedSource implements SensorSource {
     const clampedDist = Math.max(0, Math.min(totalKm, distanceCoveredKm));
     const progress = clampedDist / totalKm;
 
-    // Build segment cumulative lengths along polyline
-    const segLengths: number[] = [];
-    let rawPolyKm = 0;
-    for (let i = 0; i < coords.length - 1; i += 1) {
-      const len = haversineKm(
-        { lat: coords[i][0], lon: coords[i][1] },
-        { lat: coords[i + 1][0], lon: coords[i + 1][1] }
-      );
-      segLengths.push(len);
-      rawPolyKm += len;
-    }
+    const poly = getCachedPolyline(coords);
+    const rawPolyKm = poly.rawPolyKm;
 
     if (rawPolyKm <= 0) {
       return {
@@ -202,42 +229,34 @@ export class SimulatedSource implements SensorSource {
     }
 
     const targetPolyDist = progress * rawPolyKm;
-    let accum = 0;
-    for (let i = 0; i < segLengths.length; i += 1) {
-      const segLen = segLengths[i];
-      if (accum + segLen >= targetPolyDist || i === segLengths.length - 1) {
-        const frac = segLen > 0 ? (targetPolyDist - accum) / segLen : 0;
-        const clampedFrac = Math.max(0, Math.min(1, frac));
-        const lat =
-          coords[i][0] + (coords[i + 1][0] - coords[i][0]) * clampedFrac;
-        const lon =
-          coords[i][1] + (coords[i + 1][1] - coords[i][1]) * clampedFrac;
-        const headingDeg = computeBearingDeg(
-          coords[i][0],
-          coords[i][1],
-          coords[i + 1][0],
-          coords[i + 1][1]
-        );
-        return {
-          lat: Number(lat.toFixed(5)),
-          lon: Number(lon.toFixed(5)),
-          headingDeg,
-          distanceCoveredKm: Number(clampedDist.toFixed(2)),
-          distanceRemainingKm: Number((totalKm - clampedDist).toFixed(2)),
-          progress: Number(progress.toFixed(4)),
-        };
+    let lo = 0;
+    let hi = poly.segLengths.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (poly.cumDist[mid] >= targetPolyDist) {
+        hi = mid;
+      } else {
+        lo = mid + 1;
       }
-      accum += segLen;
     }
 
-    const last = coords[coords.length - 1];
+    const i = lo;
+    const accum = i === 0 ? 0 : poly.cumDist[i - 1];
+    const segLen = poly.segLengths[i];
+    const frac = segLen > 0 ? (targetPolyDist - accum) / segLen : 0;
+    const clampedFrac = Math.max(0, Math.min(1, frac));
+    const lat =
+      coords[i][0] + (coords[i + 1][0] - coords[i][0]) * clampedFrac;
+    const lon =
+      coords[i][1] + (coords[i + 1][1] - coords[i][1]) * clampedFrac;
+    const headingDeg = poly.bearings[i];
     return {
-      lat: last[0],
-      lon: last[1],
-      headingDeg: 0,
-      distanceCoveredKm: totalKm,
-      distanceRemainingKm: 0,
-      progress: 1,
+      lat: Number(lat.toFixed(5)),
+      lon: Number(lon.toFixed(5)),
+      headingDeg,
+      distanceCoveredKm: Number(clampedDist.toFixed(2)),
+      distanceRemainingKm: Number((totalKm - clampedDist).toFixed(2)),
+      progress: Number(progress.toFixed(4)),
     };
   }
 }

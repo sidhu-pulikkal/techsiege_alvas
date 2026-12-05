@@ -21,7 +21,7 @@ export async function fetchWithFallback<T>(
 ): Promise<SourceFetchResult<T>> {
   const {
     url,
-    timeoutMs = 6000,
+    timeoutMs = 4000,
     provider,
     fallbackProvider,
     fallbackData,

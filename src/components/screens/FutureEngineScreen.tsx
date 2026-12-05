@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
 } from 'lucide-react';
+import { ASSUMPTIONS } from '@/config/assumptions';
 import { COMMODITIES } from '@/config/commodities';
 import { ComparisonChart } from '@/components/charts/ComparisonChart';
 import { SourceBadge } from '@/components/common/SourceBadge';
@@ -53,117 +54,157 @@ export function FutureEngineScreen() {
     shipments.find((s) => s.id === selectedShipmentId) ?? shipments[0];
   const commodity = COMMODITIES[shipment.commodityId];
   const weatherData = weatherByShipment[shipment.id];
-  const marketSummary = resolveShipmentMarkets(
-    shipment,
-    pricesByShipment[shipment.id]
+  const priceBundle = pricesByShipment[shipment.id];
+  const marketSummary = useMemo(
+    () => resolveShipmentMarkets(shipment, priceBundle),
+    [shipment, priceBundle]
+  );
+
+  // Align simulation step bucket (5-min step) so 1x Play sub-step ticks don't re-run Monte Carlo
+  const simStepCount = Math.max(
+    0,
+    Math.floor(
+      diffMinutes(simTime, shipment.plannedDeparture) / ASSUMPTIONS.stepMinutes
+    )
+  );
+  const effectiveSimTime = useMemo(
+    () =>
+      addMinutesISO(
+        shipment.plannedDeparture,
+        simStepCount * ASSUMPTIONS.stepMinutes
+      ),
+    [shipment.plannedDeparture, simStepCount]
   );
 
   // Local Time Machine state (pure counterfactual exploration; never mutates live shipment)
-  const totalElapsedMin = Math.max(
-    5,
-    Math.floor(diffMinutes(simTime, shipment.plannedDeparture) / 5) * 5
-  );
+  const totalElapsedMin = Math.max(5, simStepCount * ASSUMPTIONS.stepMinutes);
   const [branchOffsetMin, setBranchOffsetMin] = useState<number>(() =>
     Math.max(0, Math.floor(totalElapsedMin / 2 / 5) * 5)
   );
   const [branchActionId, setBranchActionId] = useState<ScenarioId>('B');
 
-  const { timeline, snapshot, scenarios, earlyWindow } = useMemo(() => {
-    const tl = simulate(shipment, shipment.seed, shipment.events, simTime, {
-      faultLevel,
-      weatherData,
-    });
+  const deferredParams = useDeferredValue(scenarioParams);
+  const clampedBranchOffset = Math.min(totalElapsedMin, Math.max(0, branchOffsetMin));
+  const deferredBranchOffset = useDeferredValue(clampedBranchOffset);
+  const deferredBranchActionId = useDeferredValue(branchActionId);
+
+  const { timeline, snapshot } = useMemo(() => {
+    const tl = simulate(
+      shipment,
+      shipment.seed,
+      shipment.events,
+      effectiveSimTime,
+      { faultLevel, weatherData }
+    );
     const snap = buildTwinSnapshot(shipment, tl, weatherData);
+    return { timeline: tl, snapshot: snap };
+  }, [shipment, effectiveSimTime, faultLevel, weatherData]);
+
+  const { scenarios, earlyWindow } = useMemo(() => {
     const engineInput = {
       shipment,
-      timeline: tl,
-      snapshot: snap,
+      timeline,
+      snapshot,
       primaryMarket: marketSummary.primaryMarket,
       alternativeMarkets: marketSummary.alternativeMarkets,
-      params: scenarioParams,
+      params: deferredParams,
       weatherData,
     };
-    const results = evaluateScenarios(engineInput);
-    const windowRes = computeEarlyInterventionWindow(engineInput);
     return {
-      timeline: tl,
-      snapshot: snap,
-      scenarios: results,
-      earlyWindow: windowRes,
+      scenarios: evaluateScenarios(engineInput),
+      earlyWindow: computeEarlyInterventionWindow(engineInput),
     };
   }, [
     shipment,
-    simTime,
-    faultLevel,
-    weatherData,
+    timeline,
+    snapshot,
     marketSummary,
-    scenarioParams,
+    deferredParams,
+    weatherData,
   ]);
 
-  const clampedBranchOffset = Math.min(totalElapsedMin, Math.max(0, branchOffsetMin));
   const branchSimTime = addMinutesISO(
     shipment.plannedDeparture,
     clampedBranchOffset
+  );
+  const deferredBranchSimTime = addMinutesISO(
+    shipment.plannedDeparture,
+    deferredBranchOffset
   );
 
   const counterfactual = useMemo(() => {
     return runCounterfactualBranch({
       shipment,
-      branchSimTime,
-      currentSimTime: simTime,
-      actionId: branchActionId,
-      params: scenarioParams,
+      branchSimTime: deferredBranchSimTime,
+      currentSimTime: effectiveSimTime,
+      actionId: deferredBranchActionId,
+      params: deferredParams,
       primaryMarket: marketSummary.primaryMarket,
       alternativeMarkets: marketSummary.alternativeMarkets,
       weatherData,
       faultLevel,
+      actualContext: {
+        actualTimeline: timeline,
+        actualSnapshot: snapshot,
+        actualBaselineResult: scenarios[0],
+      },
     });
   }, [
     shipment,
-    branchSimTime,
-    simTime,
-    branchActionId,
-    scenarioParams,
+    deferredBranchSimTime,
+    effectiveSimTime,
+    deferredBranchActionId,
+    deferredParams,
     marketSummary,
     weatherData,
     faultLevel,
+    timeline,
+    snapshot,
+    scenarios,
   ]);
 
-  const comparisonSeries = scenarios.map((sc) => ({
-    name: `${sc.id}: ${sc.name}`,
-    color: SCENARIO_COLORS[sc.id],
-    dashed: !sc.feasible || sc.id === 'A',
-    points: sc.qiTrajectory.map((pt) => ({
-      simTime: pt.simTime,
-      value: pt.p50,
-    })),
-  }));
-
-  const timeMachineSeries = [
-    {
-      name: 'Actual Timeline + Baseline (A)',
-      color: '#627075',
-      dashed: true,
-      points: [
-        ...counterfactual.actualTimeline.steps
-          .filter((_, i) => i % 6 === 0)
-          .map((s) => ({ simTime: s.simTime, value: s.qualityIndex })),
-        ...counterfactual.actualBaselineResult.qiTrajectory
-          .slice(1)
-          .map((pt) => ({ simTime: pt.simTime, value: pt.p50 })),
-      ],
-    },
-    {
-      name: `Counterfactual Branch (${counterfactual.actionId} from ${formatISTTimeOnly(
-        branchSimTime
-      )})`,
-      color: '#1F5C66',
-      points: counterfactual.counterfactualResult.qiTrajectory.map((pt) => ({
-        simTime: pt.simTime,
-        value: pt.p50,
+  const comparisonSeries = useMemo(
+    () =>
+      scenarios.map((sc) => ({
+        name: `${sc.id}: ${sc.name}`,
+        color: SCENARIO_COLORS[sc.id],
+        dashed: !sc.feasible || sc.id === 'A',
+        points: sc.qiTrajectory.map((pt) => ({
+          simTime: pt.simTime,
+          value: pt.p50,
+        })),
       })),
-    },
-  ];
+    [scenarios]
+  );
+
+  const timeMachineSeries = useMemo(
+    () => [
+      {
+        name: 'Actual Timeline + Baseline (A)',
+        color: '#627075',
+        dashed: true,
+        points: [
+          ...counterfactual.actualTimeline.steps
+            .filter((_, i) => i % 6 === 0)
+            .map((s) => ({ simTime: s.simTime, value: s.qualityIndex })),
+          ...counterfactual.actualBaselineResult.qiTrajectory
+            .slice(1)
+            .map((pt) => ({ simTime: pt.simTime, value: pt.p50 })),
+        ],
+      },
+      {
+        name: `Counterfactual Branch (${counterfactual.actionId} from ${formatISTTimeOnly(
+          counterfactual.branchSimTime
+        )})`,
+        color: '#1F5C66',
+        points: counterfactual.counterfactualResult.qiTrajectory.map((pt) => ({
+          simTime: pt.simTime,
+          value: pt.p50,
+        })),
+      },
+    ],
+    [counterfactual]
+  );
 
   return (
     <div className="space-y-6">

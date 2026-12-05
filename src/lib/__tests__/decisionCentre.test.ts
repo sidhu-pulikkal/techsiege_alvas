@@ -82,6 +82,16 @@ describe('Optimiser & Deterministic Multi-Agent Negotiation', () => {
       social: 0,
     });
     expect(econFocus.ranked[0].scenario.id).not.toBe('E');
+    expect(econFocus.ranked[0].scenario.id).toBe('A');
+
+    const qualityFocus = rankScenarios(scenarios, {
+      quality: 1,
+      economic: 0,
+      energy: 0,
+      social: 0,
+    });
+    expect(qualityFocus.ranked[0].scenario.id).toBe('B');
+    expect(qualityFocus.ranked[0].scenario.id).not.toBe(econFocus.ranked[0].scenario.id);
   });
 
   it('runs 2 deterministic negotiation rounds and keeps disagreements visible', () => {

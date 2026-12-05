@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Download,
@@ -10,6 +10,7 @@ import {
   Scale,
   ShieldCheck,
 } from 'lucide-react';
+import { ASSUMPTIONS } from '@/config/assumptions';
 import { COMMODITIES } from '@/config/commodities';
 import { SourceBadge } from '@/components/common/SourceBadge';
 import { RescueMap } from '@/components/maps/RescueMap';
@@ -25,7 +26,7 @@ import {
   generateSampleRescuePartners,
 } from '@/lib/rescue';
 import { simulate } from '@/lib/simulator';
-import { formatISTClock } from '@/lib/time';
+import { addMinutesISO, diffMinutes, formatISTClock } from '@/lib/time';
 import { buildTwinSnapshot } from '@/lib/twin';
 import { useChillGuardStore } from '@/store/useChillGuardStore';
 
@@ -48,16 +49,37 @@ export function SocialImpactScreen() {
     shipments.find((s) => s.id === selectedShipmentId) ?? shipments[0];
   const commodity = COMMODITIES[shipment.commodityId];
   const weatherData = weatherByShipment[shipment.id];
-  const marketSummary = resolveShipmentMarkets(
-    shipment,
-    pricesByShipment[shipment.id]
+  const priceBundle = pricesByShipment[shipment.id];
+  const marketSummary = useMemo(
+    () => resolveShipmentMarkets(shipment, priceBundle),
+    [shipment, priceBundle]
   );
 
-  const { snapshot, allocation, impact, latestAudit } = useMemo(() => {
-    const tl = simulate(shipment, shipment.seed, shipment.events, simTime, {
-      faultLevel,
-      weatherData,
-    });
+  const simStepCount = Math.max(
+    0,
+    Math.floor(
+      diffMinutes(simTime, shipment.plannedDeparture) / ASSUMPTIONS.stepMinutes
+    )
+  );
+  const effectiveSimTime = useMemo(
+    () =>
+      addMinutesISO(
+        shipment.plannedDeparture,
+        simStepCount * ASSUMPTIONS.stepMinutes
+      ),
+    [shipment.plannedDeparture, simStepCount]
+  );
+
+  const deferredParams = useDeferredValue(scenarioParams);
+
+  const { snapshot, scenarios, windowMinutes, partners } = useMemo(() => {
+    const tl = simulate(
+      shipment,
+      shipment.seed,
+      shipment.events,
+      effectiveSimTime,
+      { faultLevel, weatherData }
+    );
     const snap = buildTwinSnapshot(shipment, tl, weatherData);
     const engineInput = {
       shipment,
@@ -65,13 +87,34 @@ export function SocialImpactScreen() {
       snapshot: snap,
       primaryMarket: marketSummary.primaryMarket,
       alternativeMarkets: marketSummary.alternativeMarkets,
-      params: scenarioParams,
+      params: deferredParams,
       weatherData,
     };
-    const scenarios = evaluateScenarios(engineInput);
+    const scList = evaluateScenarios(engineInput);
     const windowRes = computeEarlyInterventionWindow(engineInput);
-    const opt = rankScenarios(scenarios, weights);
+    const partnerList = generateSampleRescuePartners(
+      shipment.id,
+      snap.position.lat,
+      snap.position.lon,
+      shipment.seed
+    );
+    return {
+      snapshot: snap,
+      scenarios: scList,
+      windowMinutes: windowRes.windowMinutes,
+      partners: partnerList,
+    };
+  }, [
+    shipment,
+    effectiveSimTime,
+    faultLevel,
+    weatherData,
+    marketSummary,
+    deferredParams,
+  ]);
 
+  const { allocation, impact, latestAudit } = useMemo(() => {
+    const opt = rankScenarios(scenarios, weights);
     const baseline = scenarios[0];
     const matchingAudit = auditLog.find((a) => a.shipmentId === shipment.id) ?? null;
     const chosenScenario =
@@ -82,15 +125,8 @@ export function SocialImpactScreen() {
       scenarios[4] ??
       baseline;
 
-    const partners = generateSampleRescuePartners(
-      shipment.id,
-      snap.position.lat,
-      snap.position.lon,
-      shipment.seed
-    );
-
     const requestedRescueKg = Math.round(
-      shipment.quantityKg * scenarioParams.rescueFraction
+      shipment.quantityKg * deferredParams.rescueFraction
     );
 
     const alloc = allocateRescueMaxMin({
@@ -98,35 +134,35 @@ export function SocialImpactScreen() {
       partners,
       maxDistanceKm,
       commodityId: shipment.commodityId,
-      safetyInspected: scenarioParams.rescueSafetyInspected,
-      consumedLife: snap.consumedLife,
-      insufficientData: snap.insufficientData,
+      safetyInspected: deferredParams.rescueSafetyInspected,
+      consumedLife: snapshot.consumedLife,
+      insufficientData: snapshot.insufficientData,
     });
 
     const impactOut = computeSimulatedImpact({
-      snapshot: snap,
+      snapshot,
       baselineScenario: baseline,
       comparisonScenario: chosenScenario,
       allocation: alloc,
-      decisionLeadTimeMinutes: windowRes.windowMinutes,
+      decisionLeadTimeMinutes: windowMinutes,
     });
 
     return {
-      snapshot: snap,
       allocation: alloc,
       impact: impactOut,
       latestAudit: matchingAudit,
     };
   }, [
-    shipment,
-    simTime,
-    faultLevel,
-    weatherData,
-    marketSummary,
-    scenarioParams,
+    scenarios,
     weights,
     auditLog,
+    shipment,
+    deferredParams.rescueFraction,
+    deferredParams.rescueSafetyInspected,
+    partners,
     maxDistanceKm,
+    snapshot,
+    windowMinutes,
   ]);
 
   const handleDownloadJson = () => {

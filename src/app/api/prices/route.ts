@@ -290,9 +290,11 @@ export async function GET(request: Request) {
     }
   }
 
-  const top5 = uniqueMarkets.slice(0, 5);
+  const primaryMarket = uniqueMarkets[0];
+  const altCandidates =
+    uniqueMarkets.length > 1 ? uniqueMarkets.slice(1, 6) : uniqueMarkets.slice(0, 5);
   const geocodedAlts: MarketPriceRecord[] = [];
-  for (const marketRec of top5) {
+  for (const marketRec of altCandidates) {
     const coords = await geocodeMarket(
       marketRec.market,
       marketRec.district,
@@ -312,7 +314,7 @@ export async function GET(request: Request) {
   const alternativeMarkets =
     geocodedAlts.length > 0
       ? geocodedAlts
-      : top5.map((m, idx) => {
+      : altCandidates.map((m, idx) => {
           const fallbackHub = altFallbackPool[idx % altFallbackPool.length];
           return {
             ...m,
@@ -323,7 +325,7 @@ export async function GET(request: Request) {
 
   const payload: PricesApiResponse = {
     data: {
-      primaryMarket: uniqueMarkets[0],
+      primaryMarket,
       alternativeMarkets,
       scope,
     },

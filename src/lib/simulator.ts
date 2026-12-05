@@ -3,7 +3,7 @@ import { COMMODITIES } from '@/config/commodities';
 import { mulberry32 } from '@/lib/prng';
 import { SimulatedSource } from '@/lib/sensorSource';
 import { computeQualityIndex, stepConsumedLife } from '@/lib/shelfLife';
-import { addMinutesISO, diffMinutes } from '@/lib/time';
+import { diffMinutes } from '@/lib/time';
 import {
   DataSourceType,
   FaultLevel,
@@ -17,7 +17,7 @@ import {
   ValidationSummary,
   validateTemperatureObservations,
 } from '@/lib/validation';
-import { CorridorWeatherData, getBlendedAmbientTempC } from '@/lib/weather';
+import { CorridorWeatherData, getBlendedAmbientTempAtMs } from '@/lib/weather';
 
 export interface SimulationStep {
   stepIndex: number;
@@ -131,39 +131,63 @@ export function simulate(
   let heatWaveHours = 0;
   let peakAmbientTempC = -Infinity;
 
+  const departureMs = new Date(shipment.plannedDeparture).getTime();
+  const stepMs = stepMinutes * 60_000;
+  const parsedEvents = events.map((ev) => {
+    const startMs = new Date(ev.startSimTime).getTime();
+    return {
+      ev,
+      startMs,
+      endMs: startMs + ev.durationMinutes * 60_000,
+    };
+  });
+  const csStartMs = options.coldStorageHold
+    ? new Date(options.coldStorageHold.startSimTime).getTime()
+    : 0;
+  const detourEndMs = options.coldStorageHold
+    ? csStartMs + options.coldStorageHold.detourMinutes * 60_000
+    : 0;
+  const holdEndMs = options.coldStorageHold
+    ? detourEndMs + options.coldStorageHold.holdHours * 3600_000
+    : 0;
+
+  let prevPos = sensorSource.readPosition(shipment.route, 0);
+
   for (let i = 0; i <= stepCount; i += 1) {
-    const simTime = addMinutesISO(shipment.plannedDeparture, i * stepMinutes);
-    const tMs = new Date(simTime).getTime();
+    const tMs = departureMs + i * stepMs;
+    const simTime = new Date(tMs).toISOString();
 
-    const activeEvents = events.filter((ev) => {
-      const startMs = new Date(ev.startSimTime).getTime();
-      const endMs = startMs + ev.durationMinutes * 60_000;
-      return tMs >= startMs && tMs < endMs;
-    });
+    let isCoolingFailed = false;
+    let isDelayed = false;
+    let isDoorOpen = false;
+    let isSensorDropout = false;
+    let heatWaveDelta = 0;
+    const activeEventIds: string[] = [];
+    let doorOpenBump = false;
 
-    const isCoolingFailed = activeEvents.some(
-      (e) => e.type === 'refrigeration_failure'
-    );
-    const isDelayed = activeEvents.some((e) => e.type === 'transport_delay');
-    const doorEvents = activeEvents.filter((e) => e.type === 'door_open');
-    const isDoorOpen = doorEvents.length > 0;
-    const isSensorDropout = activeEvents.some(
-      (e) => e.type === 'sensor_dropout'
-    );
-    const heatWaveDelta = activeEvents
-      .filter((e) => e.type === 'heat_wave')
-      .reduce((sum, e) => sum + e.severity, 0);
+    for (let k = 0; k < parsedEvents.length; k += 1) {
+      const pe = parsedEvents[k];
+      if (tMs >= pe.startMs && tMs < pe.endMs) {
+        const ev = pe.ev;
+        activeEventIds.push(ev.id);
+        if (ev.type === 'refrigeration_failure') isCoolingFailed = true;
+        else if (ev.type === 'transport_delay') isDelayed = true;
+        else if (ev.type === 'door_open') {
+          isDoorOpen = true;
+          if (!doorBumpedEvents.has(ev.id)) {
+            doorBumpedEvents.add(ev.id);
+            doorOpenBump = true;
+          }
+        } else if (ev.type === 'sensor_dropout') isSensorDropout = true;
+        else if (ev.type === 'heat_wave') heatWaveDelta += ev.severity;
+      }
+    }
 
     // Check cold storage hold window if present
     let inColdStorage = false;
     let inDetour = false;
     let storageSetpoint = commodity.setpointC;
     if (options.coldStorageHold) {
-      const csStartMs = new Date(options.coldStorageHold.startSimTime).getTime();
-      const detourEndMs =
-        csStartMs + options.coldStorageHold.detourMinutes * 60_000;
-      const holdEndMs =
-        detourEndMs + options.coldStorageHold.holdHours * 3600_000;
       if (tMs >= csStartMs && tMs < detourEndMs) {
         inDetour = true;
       } else if (tMs >= detourEndMs && tMs < holdEndMs) {
@@ -172,13 +196,10 @@ export function simulate(
       }
     }
 
-    const posBefore = sensorSource.readPosition(
-      shipment.route,
-      distanceCoveredKm
-    );
+    const posBefore = prevPos;
 
-    const ambientInfo = getBlendedAmbientTempC(
-      simTime,
+    const ambientInfo = getBlendedAmbientTempAtMs(
+      tMs,
       posBefore.progress,
       options.weatherData
     );
@@ -186,6 +207,7 @@ export function simulate(
     if (ambientTempC > peakAmbientTempC) peakAmbientTempC = ambientTempC;
 
     let speedKmh = 0;
+    let moved = false;
     if (
       i > 0 &&
       !isDelayed &&
@@ -198,22 +220,18 @@ export function simulate(
         shipment.route.distanceKm,
         distanceCoveredKm + speedKmh * stepHours
       );
+      moved = true;
     }
 
-    const pos = sensorSource.readPosition(shipment.route, distanceCoveredKm);
+    const pos = moved
+      ? sensorSource.readPosition(shipment.route, distanceCoveredKm)
+      : prevPos;
+    prevPos = pos;
 
     if (i > 0) {
       if (isCoolingFailed && !inColdStorage) hoursReeferFailed += stepHours;
       if (isDelayed) delayMinutes += stepMinutes;
       if (heatWaveDelta > 0) heatWaveHours += stepHours;
-    }
-
-    let doorOpenBump = false;
-    for (const ev of doorEvents) {
-      if (!doorBumpedEvents.has(ev.id)) {
-        doorBumpedEvents.add(ev.id);
-        doorOpenBump = true;
-      }
     }
 
     const targetTempC = inColdStorage
@@ -274,7 +292,7 @@ export function simulate(
       reeferOn: !isCoolingFailed || inColdStorage,
       doorOpen: isDoorOpen,
       delayed: isDelayed,
-      activeEventIds: activeEvents.map((e) => e.id),
+      activeEventIds,
     });
   }
 

@@ -1,6 +1,5 @@
 import { ASSUMPTIONS } from '@/config/assumptions';
 import { mulberry32, sampleLognormal, sampleNormal } from '@/lib/prng';
-import { addMinutesISO } from '@/lib/time';
 import {
   CommodityConfig,
   RiskLevel,
@@ -127,6 +126,7 @@ export interface MonteCarloForecastInput {
     storageSetpointC: number;
   };
   runs?: number;
+  skipTrajectory?: boolean;
 }
 
 export interface MonteCarloForecastOutput {
@@ -162,10 +162,13 @@ export function runMonteCarloForecast(
 
   const stepHours = ASSUMPTIONS.stepMinutes / 60;
   const stepMin = ASSUMPTIONS.stepMinutes;
+  const truckAlpha = 1 - Math.exp(-stepMin / ASSUMPTIONS.truckTauMinutes);
+  const storageAlpha = 1 - Math.exp(-stepMin / ASSUMPTIONS.storageTauMinutes);
+  const collectTrajectory = !input.skipTrajectory;
 
-  const arrivalConsumed: number[] = [];
-  const arrivalQi: number[] = [];
-  const arrivalRemainingHours: number[] = [];
+  const arrivalConsumed: number[] = new Array(runs);
+  const arrivalQi: number[] = new Array(runs);
+  const arrivalRemainingHours: number[] = new Array(runs);
   let lossCount = 0;
 
   // Store sample trajectories at fixed 30-min forecast buckets for clean charting
@@ -174,11 +177,12 @@ export function runMonteCarloForecast(
     (input.coldStorageSegment
       ? input.coldStorageSegment.detourHours + input.coldStorageSegment.holdHours
       : 0);
-  const bucketCount = Math.max(2, Math.ceil((baseTotalHours * 60) / 30) + 1);
-  const bucketQiSamples: number[][] = Array.from(
-    { length: bucketCount },
-    () => []
-  );
+  const bucketCount = collectTrajectory
+    ? Math.max(2, Math.ceil((baseTotalHours * 60) / 30) + 1)
+    : 0;
+  const bucketQiSamples: number[][] = collectTrajectory
+    ? Array.from({ length: bucketCount }, () => new Array(runs))
+    : [];
 
   const simStartMs = new Date(input.simTimeIso).getTime();
 
@@ -196,30 +200,28 @@ export function runMonteCarloForecast(
       endMs: new Date(e.startSimTime).getTime() + e.durationMinutes * 60_000,
       severity: e.severity,
     }));
-  const delays = input.activeAndFutureEvents
-    .filter((e) => e.type === 'transport_delay')
-    .map((e) => ({
-      startMs: new Date(e.startSimTime).getTime(),
-      endMs: new Date(e.startSimTime).getTime() + e.durationMinutes * 60_000,
-    }));
 
   // Pre-sample base ambient curve along expected horizon
   const maxStepsUpper = Math.ceil((baseTotalHours * 2.5) / stepHours) + 4;
-  const ambientCache: number[] = new Array(maxStepsUpper);
+  const ambientCache = new Float64Array(maxStepsUpper);
   for (let s = 0; s < maxStepsUpper; s += 1) {
     ambientCache[s] = input.ambientTempAtOffsetHours(s * stepHours);
   }
+
+  const hasCoolingFailures = coolingFailures.length > 0;
+  const hasHeatWaves = heatWaves.length > 0;
+  const slRefHours = input.commodity.slRefDays * 24;
+  const detourH = input.coldStorageSegment?.detourHours ?? 0;
+  const holdH = input.coldStorageSegment?.holdHours ?? 0;
+  const hasColdStorage = Boolean(input.coldStorageSegment);
+  const storageSetpointC =
+    input.coldStorageSegment?.storageSetpointC ?? input.commodity.setpointC;
 
   for (let r = 0; r < runs; r += 1) {
     const sensorBiasC = sampleNormal(rng, 0, sensorBiasSigmaC);
     const ambientErrC = sampleNormal(rng, 0, 2.0);
     const travelTimeFactor = sampleLognormal(rng, 0, 0.15);
     const failureDurationFactor = 0.75 + rng() * 0.5; // +/- 25%
-
-    const detourH = input.coldStorageSegment?.detourHours ?? 0;
-    const holdH = input.coldStorageSegment?.holdHours ?? 0;
-    const storageSetpointC =
-      input.coldStorageSegment?.storageSetpointC ?? input.commodity.setpointC;
 
     const travelRunHours = Math.max(
       0.1,
@@ -231,46 +233,42 @@ export function runMonteCarloForecast(
     let tempC = input.currentTempC + sensorBiasC;
     let c = Math.max(0, Math.min(1, input.currentConsumedLife));
 
-    const sampledBuckets: number[] = [];
+    let bucketIdx = 0;
 
     for (let step = 0; step <= totalSteps; step += 1) {
       const offsetHours = step * stepHours;
       const tMs = simStartMs + offsetHours * 3600_000;
 
-      if (step % 6 === 0) {
-        sampledBuckets.push(computeQualityIndex(input.initialQuality, c));
+      if (collectTrajectory && step % 6 === 0 && bucketIdx < bucketCount) {
+        bucketQiSamples[bucketIdx][r] = computeQualityIndex(input.initialQuality, c);
+        bucketIdx += 1;
       }
 
       if (step === totalSteps) break;
 
       const inColdStorage =
-        Boolean(input.coldStorageSegment) &&
+        hasColdStorage &&
         offsetHours >= detourH &&
         offsetHours < detourH + holdH;
 
       let isCoolingFailed = false;
-      for (let k = 0; k < coolingFailures.length; k += 1) {
-        const ev = coolingFailures[k];
-        if (tMs >= ev.startMs && tMs < ev.startMs + ev.durationMs * failureDurationFactor) {
-          isCoolingFailed = true;
-          break;
+      if (hasCoolingFailures) {
+        for (let k = 0; k < coolingFailures.length; k += 1) {
+          const ev = coolingFailures[k];
+          if (tMs >= ev.startMs && tMs < ev.startMs + ev.durationMs * failureDurationFactor) {
+            isCoolingFailed = true;
+            break;
+          }
         }
       }
 
       let heatWaveDelta = 0;
-      for (let k = 0; k < heatWaves.length; k += 1) {
-        const ev = heatWaves[k];
-        if (tMs >= ev.startMs && tMs < ev.endMs) {
-          heatWaveDelta += ev.severity;
-        }
-      }
-
-      let isDelayed = false;
-      for (let k = 0; k < delays.length; k += 1) {
-        const ev = delays[k];
-        if (tMs >= ev.startMs && tMs < ev.endMs) {
-          isDelayed = true;
-          break;
+      if (hasHeatWaves) {
+        for (let k = 0; k < heatWaves.length; k += 1) {
+          const ev = heatWaves[k];
+          if (tMs >= ev.startMs && tMs < ev.endMs) {
+            heatWaveDelta += ev.severity;
+          }
         }
       }
 
@@ -281,20 +279,17 @@ export function runMonteCarloForecast(
       const ambientC = baseAmb + heatWaveDelta + ambientErrC;
 
       let targetC = input.commodity.setpointC;
-      let tauMin: number = ASSUMPTIONS.truckTauMinutes;
+      let alpha = truckAlpha;
 
       if (inColdStorage) {
         targetC = storageSetpointC;
-        tauMin = ASSUMPTIONS.storageTauMinutes;
+        alpha = storageAlpha;
       } else if (isCoolingFailed) {
         targetC = ambientC;
       }
 
-      const alpha = 1 - Math.exp(-stepMin / tauMin);
       tempC = tempC + (targetC - tempC) * alpha + sampleNormal(rng, 0, 0.12);
-
-      const effectiveDtHours = isDelayed ? stepHours : stepHours;
-      c = Math.min(1, c + stepConsumedLife(tempC, effectiveDtHours, input.commodity));
+      c = Math.min(1, c + (rateMultiplier(tempC, input.commodity) * stepHours) / slRefHours);
     }
 
     const finalQi = computeQualityIndex(input.initialQuality, c);
@@ -305,31 +300,32 @@ export function runMonteCarloForecast(
       input.commodity
     );
 
-    arrivalConsumed.push(c);
-    arrivalQi.push(finalQi);
-    arrivalRemainingHours.push(remAtCurrentTemp);
+    arrivalConsumed[r] = c;
+    arrivalQi[r] = finalQi;
+    arrivalRemainingHours[r] = remAtCurrentTemp;
     if (c >= ASSUMPTIONS.lossThresholdConsumedLife) {
       lossCount += 1;
     }
 
-    for (let b = 0; b < bucketCount; b += 1) {
-      const val =
-        b < sampledBuckets.length
-          ? sampledBuckets[b]
-          : sampledBuckets[sampledBuckets.length - 1] ?? finalQi;
-      bucketQiSamples[b].push(val);
+    if (collectTrajectory && bucketIdx < bucketCount) {
+      const lastVal = bucketIdx > 0 ? bucketQiSamples[bucketIdx - 1][r] : finalQi;
+      for (let b = bucketIdx; b < bucketCount; b += 1) {
+        bucketQiSamples[b][r] = lastVal;
+      }
     }
   }
 
-  const trajectory = bucketQiSamples.map((samples, idx) => {
-    const sorted = [...samples].sort((a, b) => a - b);
-    return {
-      simTime: addMinutesISO(input.simTimeIso, idx * 30),
-      p10: Number(percentile(sorted, 0.1).toFixed(1)),
-      p50: Number(percentile(sorted, 0.5).toFixed(1)),
-      p90: Number(percentile(sorted, 0.9).toFixed(1)),
-    };
-  });
+  const trajectory = collectTrajectory
+    ? bucketQiSamples.map((samples, idx) => {
+        samples.sort((a, b) => a - b);
+        return {
+          simTime: new Date(simStartMs + idx * 1_800_000).toISOString(),
+          p10: Number(percentile(samples, 0.1).toFixed(1)),
+          p50: Number(percentile(samples, 0.5).toFixed(1)),
+          p90: Number(percentile(samples, 0.9).toFixed(1)),
+        };
+      })
+    : [];
 
   return {
     arrivalConsumedLife: buildUncertaintyRange(arrivalConsumed),

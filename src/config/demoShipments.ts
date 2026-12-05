@@ -65,7 +65,7 @@ export const DEMO_SHIPMENTS: Shipment[] = [
     variety: 'Hybrid Roma',
     quantityKg: 2000,
     harvestDate: '2026-12-01',
-    initialQuality: 71,
+    initialQuality: 74,
     origin: {
       name: 'Kolar',
       state: 'Karnataka',

@@ -2,8 +2,14 @@
 
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
-import { useEffect, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import { RescueAllocation, Shipment, TwinSnapshot } from '@/lib/types';
+
+interface PartnerEntry {
+  marker: L.Marker;
+  iconKey: string;
+  popupKey: string;
+}
 
 function createVehiclePin() {
   return L.divIcon({
@@ -40,7 +46,7 @@ function createPopupElement(lines: { text: string; bold?: boolean; muted?: boole
   return wrapper;
 }
 
-export default function RescueMapInner({
+function RescueMapInner({
   shipment,
   snapshot,
   allocations,
@@ -53,7 +59,11 @@ export default function RescueMapInner({
 }) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
-  const layerGroupRef = useRef<L.LayerGroup | null>(null);
+  const circleRef = useRef<L.Circle | null>(null);
+  const vehicleRef = useRef<L.Marker | null>(null);
+  const partnersGroupRef = useRef<L.LayerGroup | null>(null);
+  const partnerEntriesRef = useRef<Map<string, PartnerEntry>>(new Map());
+  const vehiclePopupIdRef = useRef<string>('');
 
   useEffect(() => {
     const host = hostRef.current;
@@ -75,15 +85,21 @@ export default function RescueMapInner({
     }).addTo(map);
 
     const group = L.layerGroup().addTo(map);
+    const partnerEntries = partnerEntriesRef.current;
+    partnersGroupRef.current = group;
     mapRef.current = map;
-    layerGroupRef.current = group;
 
     return () => {
+      circleRef.current?.remove();
+      vehicleRef.current?.remove();
+      circleRef.current = null;
+      vehicleRef.current = null;
+      partnerEntries.clear();
       group.clearLayers();
       map.remove();
       mapNode.remove();
       mapRef.current = null;
-      layerGroupRef.current = null;
+      partnersGroupRef.current = null;
     };
     // Initial map center updates when shipment.id changes below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -96,43 +112,97 @@ export default function RescueMapInner({
   }, [shipment.id, snapshot.position.lat, snapshot.position.lon]);
 
   useEffect(() => {
-    const group = layerGroupRef.current;
-    if (!group) return;
-    group.clearLayers();
+    const map = mapRef.current;
+    const group = partnersGroupRef.current;
+    if (!map || !group) return;
 
-    L.circle([snapshot.position.lat, snapshot.position.lon], {
-      radius: maxDistanceKm * 1000,
-      color: '#1F5C66',
-      weight: 1.5,
-      dashArray: '5 5',
-      fillColor: '#1F5C66',
-      fillOpacity: 0.08,
-    }).addTo(group);
+    const pos: [number, number] = [snapshot.position.lat, snapshot.position.lon];
 
-    const vehicleMarker = L.marker([snapshot.position.lat, snapshot.position.lon], {
-      icon: createVehiclePin(),
-    });
-    vehicleMarker.bindPopup(
-      createPopupElement([
-        { text: `${shipment.id} Vehicle (SIMULATED)`, bold: true },
-        { text: 'Rescue origin centroid' },
-      ])
-    );
-    vehicleMarker.addTo(group);
+    if (!circleRef.current) {
+      circleRef.current = L.circle(pos, {
+        radius: maxDistanceKm * 1000,
+        color: '#1F5C66',
+        weight: 1.5,
+        dashArray: '5 5',
+        fillColor: '#1F5C66',
+        fillOpacity: 0.08,
+      }).addTo(map);
+    } else {
+      circleRef.current.setLatLng(pos);
+      circleRef.current.setRadius(maxDistanceKm * 1000);
+    }
+
+    if (!vehicleRef.current) {
+      vehicleRef.current = L.marker(pos, {
+        icon: createVehiclePin(),
+      })
+        .bindPopup(
+          createPopupElement([
+            { text: `${shipment.id} Vehicle (SIMULATED)`, bold: true },
+            { text: 'Rescue origin centroid' },
+          ])
+        )
+        .addTo(map);
+      vehiclePopupIdRef.current = shipment.id;
+    } else {
+      vehicleRef.current.setLatLng(pos);
+      if (vehiclePopupIdRef.current !== shipment.id) {
+        vehicleRef.current.setPopupContent(
+          createPopupElement([
+            { text: `${shipment.id} Vehicle (SIMULATED)`, bold: true },
+            { text: 'Rescue origin centroid' },
+          ])
+        );
+        vehiclePopupIdRef.current = shipment.id;
+      }
+    }
+
+    const entries = partnerEntriesRef.current;
+    const activeIds = new Set(allocations.map((a) => a.partner.id));
+    for (const [id, entry] of entries.entries()) {
+      if (!activeIds.has(id)) {
+        group.removeLayer(entry.marker);
+        entries.delete(id);
+      }
+    }
 
     for (const { partner, allocatedKg } of allocations) {
-      const partnerMarker = L.marker([partner.lat, partner.lon], {
-        icon: createPartnerPin(allocatedKg),
-      });
-      partnerMarker.bindPopup(
-        createPopupElement([
-          { text: partner.name, bold: true },
-          { text: `${partner.type} | ${partner.distanceKm} km away` },
-          { text: `Allocated: ${allocatedKg} kg / Cap ${partner.capacityKg} kg` },
-          { text: partner.verificationBadge, muted: true },
-        ])
-      );
-      partnerMarker.addTo(group);
+      const iconKey = allocatedKg > 0 ? 'active' : 'idle';
+      const popupKey = `${partner.lat}:${partner.lon}:${allocatedKg}`;
+      const existing = entries.get(partner.id);
+
+      if (!existing) {
+        const marker = L.marker([partner.lat, partner.lon], {
+          icon: createPartnerPin(allocatedKg),
+        })
+          .bindPopup(
+            createPopupElement([
+              { text: partner.name, bold: true },
+              { text: `${partner.type} | ${partner.distanceKm} km away` },
+              { text: `Allocated: ${allocatedKg} kg / Cap ${partner.capacityKg} kg` },
+              { text: partner.verificationBadge, muted: true },
+            ])
+          )
+          .addTo(group);
+        entries.set(partner.id, { marker, iconKey, popupKey });
+      } else {
+        existing.marker.setLatLng([partner.lat, partner.lon]);
+        if (existing.iconKey !== iconKey) {
+          existing.marker.setIcon(createPartnerPin(allocatedKg));
+          existing.iconKey = iconKey;
+        }
+        if (existing.popupKey !== popupKey) {
+          existing.marker.setPopupContent(
+            createPopupElement([
+              { text: partner.name, bold: true },
+              { text: `${partner.type} | ${partner.distanceKm} km away` },
+              { text: `Allocated: ${allocatedKg} kg / Cap ${partner.capacityKg} kg` },
+              { text: partner.verificationBadge, muted: true },
+            ])
+          );
+          existing.popupKey = popupKey;
+        }
+      }
     }
   }, [shipment.id, snapshot, allocations, maxDistanceKm]);
 
@@ -143,3 +213,5 @@ export default function RescueMapInner({
     />
   );
 }
+
+export default memo(RescueMapInner);

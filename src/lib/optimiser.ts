@@ -38,9 +38,19 @@ export function normalizeWeights(weights: OptimiserWeights): OptimiserWeights {
   };
 }
 
+function minMaxScale(values: number[]): number[] {
+  if (values.length <= 1) return values.map(() => 100);
+  const minVal = Math.min(...values);
+  const maxVal = Math.max(...values);
+  const span = maxVal - minVal;
+  if (span < 1e-6) return values.map(() => 100);
+  return values.map((v) => ((v - minVal) / span) * 100);
+}
+
 /**
  * Filters scenarios by hard constraints first (BLOCKED options are never ranked),
- * then scores feasible options across Quality, Economic, Energy, and Social objectives.
+ * then normalizes all four objectives (Quality, Economic, Energy, Social) onto a 0-100
+ * scale across feasible alternatives so every slider re-ranks options proportionally.
  */
 export function rankScenarios(
   scenarios: ScenarioResult[],
@@ -60,74 +70,104 @@ export function rankScenarios(
     };
   }
 
-  const maxNet = Math.max(...feasible.map((s) => s.netValueInr));
-  const minNet = Math.min(...feasible.map((s) => s.netValueInr));
-  const netRange = Math.max(1, maxNet - minNet);
+  const maxRescued = Math.max(...feasible.map((s) => s.rescuedKg), 0);
 
-  const maxEnergy = Math.max(...feasible.map((s) => s.energyKwh));
-  const minEnergy = Math.min(...feasible.map((s) => s.energyKwh));
-  const energyRange = Math.max(0.01, maxEnergy - minEnergy);
-
-  const maxRescued = Math.max(...feasible.map((s) => s.rescuedKg), 1);
-
-  const scored: RankedScenarioItem[] = feasible.map((sc) => {
-    // Quality: 70% arrival QI + 30% (1 - lossProbability)
-    const qualityScore = Math.max(
+  const rawQualities = feasible.map((sc) =>
+    Math.max(
       0,
       Math.min(
         100,
         sc.arrivalQualityIndex.p50 * 0.7 + (1 - sc.lossProbability) * 30
       )
-    );
-
-    // Economic: normalized net value across feasible options
-    const economicScore =
-      feasible.length === 1
-        ? 100
-        : ((sc.netValueInr - minNet) / netRange) * 100;
-
-    // Energy: lower kWh scores higher
-    const energyScore =
-      feasible.length === 1 || maxEnergy === minEnergy
-        ? 100
-        : ((maxEnergy - sc.energyKwh) / energyRange) * 100;
-
-    // Social: rescued food + food preserved from spoilage loss
+    )
+  );
+  const rawEconomics = feasible.map((sc) => sc.netValueInr);
+  const rawEnergies = feasible.map((sc) => -sc.energyKwh);
+  const rawSocials = feasible.map((sc) => {
     const totalKg = Math.max(
       1,
       Object.values(sc.kgByBand).reduce((sum, k) => sum + k, 0)
     );
-    const preservedRatio = (totalKg - sc.kgByBand.Loss) / totalKg;
-    const rescuedRatio = sc.rescuedKg / maxRescued;
-    const socialScore = Math.min(100, rescuedRatio * 60 + preservedRatio * 40);
+    const gradePreservation =
+      (sc.kgByBand.Good * 1.0 +
+        sc.kgByBand.Watch * 0.65 +
+        sc.kgByBand['At risk'] * 0.3 +
+        sc.kgByBand.Critical * 0.1) /
+      totalKg;
+    if (maxRescued > 0) {
+      const rescuedShare = sc.rescuedKg / maxRescued;
+      return (
+        rescuedShare * 70 +
+        gradePreservation * 25 +
+        (sc.arrivalQualityIndex.p50 / 100) * 5
+      );
+    }
+    return gradePreservation * 90 + (sc.arrivalQualityIndex.p50 / 100) * 10;
+  });
 
-    const totalScore =
+  const normQualities = minMaxScale(rawQualities);
+  const normEconomics = minMaxScale(rawEconomics);
+  const normEnergies = minMaxScale(rawEnergies);
+  const normSocials = minMaxScale(rawSocials);
+
+  const scoredInternal = feasible.map((sc, idx) => {
+    const qualityScore = normQualities[idx];
+    const economicScore = normEconomics[idx];
+    const energyScore = normEnergies[idx];
+    const socialScore = normSocials[idx];
+
+    const exactTotalScore =
       qualityScore * normalizedWeights.quality +
       economicScore * normalizedWeights.economic +
       energyScore * normalizedWeights.energy +
       socialScore * normalizedWeights.social;
 
     return {
-      rank: 0,
-      scenario: sc,
-      totalScore: Number(totalScore.toFixed(1)),
-      breakdown: {
-        qualityScore: Number(qualityScore.toFixed(1)),
-        economicScore: Number(economicScore.toFixed(1)),
-        energyScore: Number(energyScore.toFixed(1)),
-        socialScore: Number(socialScore.toFixed(1)),
-      },
+      exactTotalScore,
+      item: {
+        rank: 0,
+        scenario: sc,
+        totalScore: Number(exactTotalScore.toFixed(1)),
+        breakdown: {
+          qualityScore: Number(qualityScore.toFixed(1)),
+          economicScore: Number(economicScore.toFixed(1)),
+          energyScore: Number(energyScore.toFixed(1)),
+          socialScore: Number(socialScore.toFixed(1)),
+        },
+      } satisfies RankedScenarioItem,
     };
   });
 
-  scored.sort(
-    (a, b) =>
-      b.totalScore - a.totalScore ||
-      b.scenario.netValueInr - a.scenario.netValueInr
-  );
+  // Sort using full precision, breaking ties by the user's highest-weighted objective first
+  const priorityOrder: ('quality' | 'economic' | 'energy' | 'social')[] = (
+    ['quality', 'economic', 'energy', 'social'] as const
+  )
+    .slice()
+    .sort((a, b) => normalizedWeights[b] - normalizedWeights[a]);
 
-  const ranked = scored.map((item, idx) => ({
-    ...item,
+  const metricByKey = (
+    entry: (typeof scoredInternal)[number],
+    key: 'quality' | 'economic' | 'energy' | 'social'
+  ) => {
+    if (key === 'quality') return entry.item.breakdown.qualityScore;
+    if (key === 'economic') return entry.item.breakdown.economicScore;
+    if (key === 'energy') return entry.item.breakdown.energyScore;
+    return entry.item.breakdown.socialScore;
+  };
+
+  scoredInternal.sort((a, b) => {
+    const scoreDiff = b.exactTotalScore - a.exactTotalScore;
+    if (Math.abs(scoreDiff) > 1e-6) return scoreDiff;
+    for (const key of priorityOrder) {
+      if (normalizedWeights[key] <= 0) continue;
+      const objDiff = metricByKey(b, key) - metricByKey(a, key);
+      if (Math.abs(objDiff) > 1e-6) return objDiff;
+    }
+    return b.item.scenario.netValueInr - a.item.scenario.netValueInr;
+  });
+
+  const ranked = scoredInternal.map((entry, idx) => ({
+    ...entry.item,
     rank: idx + 1,
   }));
 
